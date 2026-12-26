@@ -1,0 +1,82 @@
+package com.baskar.daysavings
+import android.app.DatePickerDialog
+import android.os.Bundle
+import androidx.activity.ComponentActivity
+import androidx.activity.compose.setContent
+import androidx.compose.animation.*
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.*
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import java.time.LocalDate
+import java.time.temporal.ChronoUnit
+
+private val Blue=Color(0xFF1769E0); private val Green=Color(0xFF159B69); private val Red=Color(0xFFD94A55); private val Muted=Color(0xFF77849A)
+class MainActivity:ComponentActivity(){ override fun onCreate(savedInstanceState:Bundle?){super.onCreate(savedInstanceState);setContent{SavingsApp()}} }
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable fun SavingsApp(){
+ val ctx= LocalContext.current; val prefs= remember{ctx.getSharedPreferences("savings365",0)}
+ var start by remember{mutableStateOf(prefs.getString("start",null)?.let{LocalDate.parse(it)})}
+ var entries by remember{mutableStateOf(load(prefs))}; var hidden by remember{mutableStateOf(true)}; var dark by remember{mutableStateOf(false)}
+ var selected by remember{mutableIntStateOf(1)}; var amount by remember{mutableStateOf("")}; var add by remember{mutableStateOf(false)}; var chooseDate by remember{mutableStateOf(start==null)}
+ val today=LocalDate.now(); val elapsed=start?.let{ChronoUnit.DAYS.between(it,today).toInt()+1}?:0
+ val current=elapsed.coerceIn(1,365); val through=if(elapsed<1)0 else elapsed.coerceAtMost(365)
+ val total=entries.values.sum(); val balance=total-(1..through).sumOf{it.toLong()}
+ val streak=remember(entries,start,today){var d=minOf(elapsed,365);var n=0;while(d>=1&&(entries[d]?:0L)>0){n++;d--};n}
+ val completed=entries.count{it.key<=through&&it.value>0}; val missed=(1..through).count{(entries[it]?:0L)==0L}
+ MaterialTheme(colorScheme=if(dark) darkColorScheme(primary=Color(0xFF78A8FF),surface=Color(0xFF1B2638),background=Color(0xFF101827)) else lightColorScheme(primary=Blue,surface=Color.White,background=Color(0xFFF4F7FC))){
+ Scaffold(containerColor=MaterialTheme.colorScheme.background,topBar={TopAppBar(title={Column{Text("365 Days Savings",fontWeight=FontWeight.Bold);Text(if(start==null)"Your savings journey" else "Day $current of 365",fontSize=12.sp,color=Muted)}},actions={IconButton(onClick={dark=!dark}){Icon(if(dark)Icons.Default.LightMode else Icons.Default.DarkMode,"Theme")};IconButton(onClick={chooseDate=true}){Icon(Icons.Default.CalendarMonth,"Start date")}},colors=TopAppBarDefaults.topAppBarColors(containerColor=MaterialTheme.colorScheme.background))}){pad->
+ LazyColumn(Modifier.fillMaxSize().padding(pad).padding(horizontal=16.dp),verticalArrangement=Arrangement.spacedBy(14.dp),contentPadding=PaddingValues(top=8.dp,bottom=28.dp)){
+ item{Card(shape=RoundedCornerShape(24.dp),elevation=CardDefaults.cardElevation(2.dp)){Column(Modifier.padding(20.dp)){
+ Row(verticalAlignment=Alignment.CenterVertically){Text("TOTAL SAVED",color=Muted,fontSize=11.sp,fontWeight=FontWeight.Bold);Spacer(Modifier.weight(1f));IconButton(onClick={hidden=!hidden}){Icon(if(hidden)Icons.Default.VisibilityOff else Icons.Default.Visibility,"Show/hide")}}
+ Text(if(hidden)"₹ ••••••" else "₹ "+ "%,d".format(total),fontSize=32.sp,fontWeight=FontWeight.ExtraBold)
+ Spacer(Modifier.height(16.dp));Row(horizontalArrangement=Arrangement.spacedBy(10.dp)){Metric("SAVINGS BALANCE",(if(balance>=0)"+" else "−")+"₹ "+ "%,d".format(kotlin.math.abs(balance)),if(balance>=0)Green else Red,Modifier.weight(1f));Metric("CURRENT STREAK","🔥 $streak days",Blue,Modifier.weight(1f))}
+ }}}
+ item{Card(shape=RoundedCornerShape(20.dp)){Column(Modifier.padding(18.dp)){Row{Text("Your progress",fontWeight=FontWeight.Bold,fontSize=17.sp);Spacer(Modifier.weight(1f));Text("${completed*100/365}%",color=Blue,fontWeight=FontWeight.Bold)};Spacer(Modifier.height(10.dp));LinearProgressIndicator(progress={completed/365f},modifier=Modifier.fillMaxWidth().height(9.dp).clip(RoundedCornerShape(10.dp)));Spacer(Modifier.height(12.dp));Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.SpaceBetween){Stat("Completed",completed,Green);Stat("Missed",missed,Red);Stat("Remaining",365-completed,Muted)}}}}
+ item{Row(verticalAlignment=Alignment.CenterVertically){Text("Daily challenge",fontSize=19.sp,fontWeight=FontWeight.Bold);Spacer(Modifier.weight(1f));Text("Day 1 – 365",color=Muted,fontSize=12.sp)}}
+ if(start==null)item{Button(onClick={chooseDate=true},modifier=Modifier.fillMaxWidth()){Text("Choose challenge start date")}}
+ items((1..365).toList(),key={it}){day->
+ val saved=entries[day]?:0L;val future=start==null||day>through;val isToday=day==current&&elapsed in 1..365
+ DayCard(day,saved,isToday,future,start?.plusDays((day-1).toLong())?.toString()?: "Choose start date",
+ onSave={if(!future&&saved==0L){entries=entries+(day to day.toLong());save(prefs,entries)}},
+ onAdd={selected=day;amount=maxOf(day.toLong(),saved).toString();add=true})
+ }
+ }
+ }}
+ if(chooseDate){val init=start?:today;DatePickerDialog(ctx,{_,y,m,d->start=LocalDate.of(y,m+1,d);prefs.edit().putString("start",start.toString()).apply();chooseDate=false},init.year,init.monthValue-1,init.dayOfMonth).apply{setOnCancelListener{chooseDate=false}}.show()}
+ if(add)AlertDialog(onDismissRequest={add=false},title={Text("Add savings — Day $selected",fontWeight=FontWeight.Bold)},text={Column{Text("Minimum amount: ₹$selected",color=Muted);Spacer(Modifier.height(8.dp));OutlinedTextField(value=amount,onValueChange={amount=it.filter(Char::isDigit)},label={Text("Amount in ₹")},keyboardOptions=KeyboardOptions(keyboardType=KeyboardType.Number),singleLine=true)}},confirmButton={TextButton(onClick={val v=amount.toLongOrNull();if(v!=null&&v>=selected){entries=entries+(selected to v);save(prefs,entries);add=false}}){Text("Save")}},dismissButton={TextButton(onClick={add=false}){Text("Cancel")}})
+ }
+}
+@Composable fun Metric(label:String,value:String,color:Color,modifier:Modifier){Column(modifier.clip(RoundedCornerShape(16.dp)).background(color.copy(alpha=.09f)).padding(12.dp)){Text(label,fontSize=9.sp,color=Muted,fontWeight=FontWeight.Bold);Spacer(Modifier.height(6.dp));Text(value,fontWeight=FontWeight.Bold,color=color,fontSize=18.sp)}}
+@Composable fun Stat(label:String,value:Int,color:Color){Column{Text(value.toString(),fontWeight=FontWeight.Bold,color=color,fontSize=17.sp);Text(label,fontSize=10.sp,color=Muted)}}
+@Composable fun DayCard(day:Int,saved:Long,today:Boolean,future:Boolean,date:String,onSave:()->Unit,onAdd:()->Unit){
+ val done=saved>0;val accent=when{done->Green;future->Muted;today->Blue;else->Red}
+ Card(shape=RoundedCornerShape(18.dp),border=if(today)BorderStroke(1.5.dp,Blue)else null){Column(Modifier.padding(14.dp)){
+ Row(verticalAlignment=Alignment.CenterVertically){Box(Modifier.size(42.dp).clip(RoundedCornerShape(13.dp)).background(accent.copy(alpha=.12f)),contentAlignment=Alignment.Center){AnimatedContent(done,transitionSpec={fadeIn(tween(180)) togetherWith fadeOut(tween(100))},label="done"){if(it)Icon(Icons.Default.Check,"Completed",tint=Green)else Text(day.toString(),fontWeight=FontWeight.Bold,color=accent)}}
+ Spacer(Modifier.width(12.dp));Column(Modifier.weight(1f)){Text("Day $day",fontWeight=FontWeight.Bold);Text(date,fontSize=11.sp,color=Muted)}
+ Column(horizontalAlignment=Alignment.End){Text("Target ₹$day",fontWeight=FontWeight.SemiBold,fontSize=13.sp);Text(if(done)"Saved ₹$saved" else if(future)"Upcoming" else if(today)"Today" else "Missed",fontSize=11.sp,color=accent,fontWeight=FontWeight.Bold)}
+ }
+ if(!future&&!done){Spacer(Modifier.height(12.dp));Row(horizontalArrangement=Arrangement.spacedBy(8.dp)){Button(onClick=onSave,modifier=Modifier.weight(1f),contentPadding=PaddingValues(vertical=9.dp),shape=RoundedCornerShape(12.dp)){Text("Save ₹$day",fontSize=12.sp)};OutlinedButton(onClick=onAdd,modifier=Modifier.weight(1f),contentPadding=PaddingValues(vertical=9.dp),shape=RoundedCornerShape(12.dp)){Text("Add More",fontSize=12.sp)}}}
+ else if(done){Spacer(Modifier.height(6.dp));Text("✓ Savings completed",color=Green,fontSize=11.sp,fontWeight=FontWeight.Medium)}
+ }}
+}
+private fun load(p:android.content.SharedPreferences):Map<Int,Long>=(p.getString("entries","")?:"").split(",").mapNotNull{val a=it.split(":");if(a.size==2)a[0].toIntOrNull()?.let{k->a[1].toLongOrNull()?.let{v->k to v}}else null}.toMap()
+private fun save(p:android.content.SharedPreferences,e:Map<Int,Long>){p.edit().putString("entries",e.toSortedMap().entries.joinToString(","){"${it.key}:${it.value}"}).apply()}
