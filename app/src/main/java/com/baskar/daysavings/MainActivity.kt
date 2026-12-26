@@ -61,7 +61,7 @@ class MainActivity:ComponentActivity(){ override fun onCreate(savedInstanceState
  }
  }
  }}
- if(chooseDate){val init=start?:today;DatePickerDialog(ctx,{_,y,m,d->start=LocalDate.of(y,m+1,d);prefs.edit().putString("start",start.toString()).apply();chooseDate=false},init.year,init.monthValue-1,init.dayOfMonth).apply{setOnCancelListener{chooseDate=false}}.show()}
+ if(chooseDate){val init=start?:today;DatePickerDialog(ctx,{_,y,m,d->val chosen=LocalDate.of(y,m+1,d);start=chosen;prefs.edit().putString("start",chosen.toString()).apply();chooseDate=false},init.year,init.monthValue-1,init.dayOfMonth).apply{setOnCancelListener{chooseDate=false}}.show()}
  if(add)AlertDialog(onDismissRequest={add=false},title={Text("Add savings — Day $selected",fontWeight=FontWeight.Bold)},text={Column{Text("Minimum amount: ₹$selected",color=Muted);Spacer(Modifier.height(8.dp));OutlinedTextField(value=amount,onValueChange={amount=it.filter(Char::isDigit)},label={Text("Amount in ₹")},keyboardOptions=KeyboardOptions(keyboardType=KeyboardType.Number),singleLine=true)}},confirmButton={TextButton(onClick={val v=amount.toLongOrNull();if(v!=null&&v>=selected){entries=entries+(selected to v);save(prefs,entries);add=false}}){Text("Save")}},dismissButton={TextButton(onClick={add=false}){Text("Cancel")}})
  }
 }
@@ -78,5 +78,18 @@ class MainActivity:ComponentActivity(){ override fun onCreate(savedInstanceState
  else if(done){Spacer(Modifier.height(6.dp));Text("✓ Savings completed",color=Green,fontSize=11.sp,fontWeight=FontWeight.Medium)}
  }}
 }
-private fun load(p:android.content.SharedPreferences): Map<Int,Long> =(p.getString("entries","")?:"").split(",").mapNotNull{val a=it.split(":");if(a.size==2)a[0].toIntOrNull()?.let{k->a[1].toLongOrNull()?.let{v->k to v}}else null}.toMap()
-private fun save(p:android.content.SharedPreferences,e:Map<Int,Long>){p.edit().putString("entries",e.toSortedMap().entries.joinToString(","){"${it.key}:${it.value}"}).apply()}
+private fun load(p:android.content.SharedPreferences): Map<Int,Long> {
+ val raw=p.getString("entries","") ?: ""
+ return raw.split(",").mapNotNull { item ->
+  val parts=item.split(":")
+  if(parts.size==2) {
+   val day=parts[0].toIntOrNull()
+   val value=parts[1].toLongOrNull()
+   if(day!=null && value!=null) day to value else null
+  } else null
+ }.toMap()
+}
+private fun save(p:android.content.SharedPreferences,e:Map<Int,Long>){
+ val data=e.toSortedMap().entries.joinToString(",") { "${it.key}:${it.value}" }
+ p.edit().putString("entries",data).apply()
+}
