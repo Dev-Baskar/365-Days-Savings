@@ -78,5 +78,5 @@ class MainActivity:ComponentActivity(){ override fun onCreate(savedInstanceState
  else if(done){Spacer(Modifier.height(6.dp));Text("✓ Savings completed",color=Green,fontSize=11.sp,fontWeight=FontWeight.Medium)}
  }}
 }
-private fun load(p:android.content.SharedPreferences):Map<Int,Long>=(p.getString("entries","")?:"").split(",").mapNotNull{val a=it.split(":");if(a.size==2)a[0].toIntOrNull()?.let{k->a[1].toLongOrNull()?.let{v->k to v}}else null}.toMap()
+private fun load(p:android.content.SharedPreferences): Map<Int,Long> =(p.getString("entries","")?:"").split(",").mapNotNull{val a=it.split(":");if(a.size==2)a[0].toIntOrNull()?.let{k->a[1].toLongOrNull()?.let{v->k to v}}else null}.toMap()
 private fun save(p:android.content.SharedPreferences,e:Map<Int,Long>){p.edit().putString("entries",e.toSortedMap().entries.joinToString(","){"${it.key}:${it.value}"}).apply()}
