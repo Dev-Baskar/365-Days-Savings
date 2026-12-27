@@ -75,8 +75,7 @@ class MainActivity:ComponentActivity(){ override fun onCreate(savedInstanceState
  Spacer(Modifier.width(12.dp));Column(Modifier.weight(1f)){Text("Day $day",fontWeight=FontWeight.Bold);Text(date,fontSize=11.sp,color=Muted)}
  Column(horizontalAlignment=Alignment.End){Text("Target ₹$day",fontWeight=FontWeight.SemiBold,fontSize=13.sp);Text(if(done)"Target reached · ₹$saved" else if(partial)"Saved ₹$saved / ₹$day" else if(future)"Upcoming" else if(today)"Today" else "Not saved",fontSize=11.sp,color=accent,fontWeight=FontWeight.Bold)}
  }
- if(!future&&!done){Spacer(Modifier.height(12.dp));Row(horizontalArrangement=Arrangement.spacedBy(8.dp)){Button(onClick=onSave,modifier=Modifier.weight(1f),contentPadding=PaddingValues(vertical=9.dp),shape=RoundedCornerShape(12.dp)){Text("Save ₹$day",fontSize=12.sp)};OutlinedButton(onClick=onAdd,modifier=Modifier.weight(1f),contentPadding=PaddingValues(vertical=9.dp),shape=RoundedCornerShape(12.dp)){Text("Add More",fontSize=12.sp)}}}
- else if(done){Spacer(Modifier.height(6.dp));Text("✓ Savings completed",color=Green,fontSize=11.sp,fontWeight=FontWeight.Medium)}
+ if(!future){Spacer(Modifier.height(12.dp));if(saved==0L){Row(horizontalArrangement=Arrangement.spacedBy(8.dp)){Button(onClick=onSave,modifier=Modifier.weight(1f),contentPadding=PaddingValues(vertical=9.dp),shape=RoundedCornerShape(12.dp)){Text("Save ₹$day",fontSize=12.sp)};OutlinedButton(onClick=onAdd,modifier=Modifier.weight(1f),contentPadding=PaddingValues(vertical=9.dp),shape=RoundedCornerShape(12.dp)){Text("Add Any Amount",fontSize=12.sp)}}}else{OutlinedButton(onClick=onAdd,modifier=Modifier.fillMaxWidth(),contentPadding=PaddingValues(vertical=9.dp),shape=RoundedCornerShape(12.dp)){Text("Add More Savings",fontSize=12.sp)}};if(partial){Spacer(Modifier.height(6.dp));Text("₹${day.toLong()-saved} more to reach this day’s target",color=Muted,fontSize=11.sp)}}
  }}
 }
 private fun load(p:android.content.SharedPreferences): Map<Int,Long> {
