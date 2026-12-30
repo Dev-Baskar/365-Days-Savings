@@ -65,11 +65,12 @@ fun SavingsApp() {
     val elapsed = start?.let { ChronoUnit.DAYS.between(it, today).toInt() + 1 } ?: 0
     val currentDay = elapsed.coerceIn(1, 365)
     val through = if (elapsed < 1) 0 else elapsed.coerceAtMost(365)
+    val closedThrough = (elapsed - 1).coerceIn(0, 365)
     val total = entries.values.sum()
     val balance = total - (1..through).sumOf { it.toLong() }
     val completed = entries.count { it.key <= through && it.value >= it.key.toLong() }
-    val partial = (1..through).count { (entries[it] ?: 0L) in 1 until it.toLong() }
-    val missed = (1..through).count { (entries[it] ?: 0L) == 0L }
+    val partial = (1..closedThrough).count { (entries[it] ?: 0L) in 1 until it.toLong() }
+    val missed = (1..closedThrough).count { (entries[it] ?: 0L) < it.toLong() }
     val streak = remember(entries, elapsed) {
         var d = minOf(elapsed, 365); var count = 0
         while (d >= 1 && (entries[d] ?: 0L) >= d.toLong()) { count++; d-- }
@@ -195,7 +196,7 @@ fun SavingsApp() {
                     TextButton(onClick = {
                         val value = amountInput.toLongOrNull()
                         val already = entries[currentDay] ?: 0L
-                        if (value != null && value > 0 && already < currentDay) {
+                        if (value != null && value > 0) {
                             entries = entries + (currentDay to (already + value)); save(prefs, entries)
                             successAmount = value; showSuccess = true; showAdd = false
                         }
@@ -211,7 +212,7 @@ fun SavingsApp() {
                 title = { Text("Savings history", fontWeight = FontWeight.Bold) },
                 text = {
                     LazyColumn(Modifier.heightIn(max = 440.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                        items((1..through).reversed()) { day ->
+                        items((1..closedThrough).reversed()) { day ->
                             val saved = entries[day] ?: 0L
                             val done = saved >= day.toLong()
                             val color = if (done) Green else Red
@@ -225,7 +226,7 @@ fun SavingsApp() {
                                 Text(if (done) "Complete" else "Missed", color = color, fontWeight = FontWeight.Bold, fontSize = 12.sp)
                             }
                         }
-                        if (through == 0) item { Text("No previous days yet.", color = Muted) }
+                        if (closedThrough == 0) item { Text("No previous days yet.", color = Muted) }
                     }
                 },
                 confirmButton = { TextButton(onClick = { showHistory = false }) { Text("Close") } }
@@ -364,15 +365,12 @@ private fun DayCard(day: Int, saved: Long, today: Boolean, onSave: () -> Unit, o
                 LinearProgressIndicator(progress = { (saved.toFloat() / day).coerceIn(0f, 1f) }, modifier = Modifier.fillMaxWidth().padding(top = 8.dp).height(7.dp).clip(CircleShape), color = accent)
             }
             Spacer(Modifier.height(16.dp))
-            if (!done) {
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Button(onClick = onSave, modifier = Modifier.weight(1f), shape = RoundedCornerShape(12.dp), contentPadding = PaddingValues(vertical = 11.dp)) { Text("Save ₹$day", fontSize = 12.sp) }
-                    OutlinedButton(onClick = onAdd, modifier = Modifier.weight(1f), shape = RoundedCornerShape(12.dp), contentPadding = PaddingValues(vertical = 11.dp)) { Text(if (saved == 0L) "Add amount" else "Add more", fontSize = 12.sp) }
-                }
-                if (partial) Text("₹${day - saved} more to complete today’s target.", color = Muted, fontSize = 11.sp, modifier = Modifier.padding(top = 8.dp))
-            } else {
-                Text("This day is locked. Your completed savings entry can no longer be changed.", color = Green, fontSize = 12.sp, fontWeight = FontWeight.Medium)
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Button(onClick = onSave, enabled = !done, modifier = Modifier.weight(1f), shape = RoundedCornerShape(12.dp), contentPadding = PaddingValues(vertical = 11.dp)) { Text(if (done) "Target reached" else "Save ₹$day", fontSize = 12.sp) }
+                OutlinedButton(onClick = onAdd, modifier = Modifier.weight(1f), shape = RoundedCornerShape(12.dp), contentPadding = PaddingValues(vertical = 11.dp)) { Text(if (saved == 0L) "Add amount" else "Add more", fontSize = 12.sp) }
             }
+            if (partial) Text("₹${day - saved} more to complete today’s target.", color = Muted, fontSize = 11.sp, modifier = Modifier.padding(top = 8.dp))
+            if (done) Text("Target reached! You can still add more before today ends.", color = Green, fontSize = 12.sp, fontWeight = FontWeight.Medium)
         }
     }
 }
