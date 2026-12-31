@@ -1,6 +1,5 @@
 package com.baskar.daysavings
 
-import android.app.DatePickerDialog
 import android.os.Bundle
 import androidx.compose.foundation.isSystemInDarkTheme
 import kotlinx.coroutines.delay
@@ -399,15 +398,15 @@ fun SavingsApp() {
                                 }
                                 Spacer(Modifier.height(16.dp))
                                 Box(
-                                    Modifier.fillMaxWidth().height(46.dp).clip(RoundedCornerShape(14.dp))
+                                    Modifier.fillMaxWidth().height(38.dp).clip(RoundedCornerShape(12.dp))
                                         .background(Brush.horizontalGradient(listOf(Color(0xFF08A9F4), Color(0xFF1765F5), Color(0xFF8B21F5))))
                                         .clickable { showResetConfirm = true },
                                     contentAlignment = Alignment.Center
                                 ) {
                                     Row(verticalAlignment = Alignment.CenterVertically) {
-                                        Icon(Icons.Default.EditCalendar, null, tint = Color.White, modifier = Modifier.size(19.dp))
-                                        Spacer(Modifier.width(10.dp))
-                                        Text("Modify Start Date", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 15.sp)
+                                        Icon(Icons.Default.EditCalendar, null, tint = Color.White, modifier = Modifier.size(17.dp))
+                                        Spacer(Modifier.width(8.dp))
+                                        Text("Modify Start Date", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 13.sp)
                                     }
                                 }
                             }
@@ -493,8 +492,8 @@ fun SavingsApp() {
         if (showSaveConfirm) {
             AlertDialog(
                 onDismissRequest = { showSaveConfirm = false },
-                title = { Text("Confirm today’s savings") },
-                text = { Text("Save ₹$currentDay for Day $currentDay? This will record today’s target as saved.") },
+                title = { Text("Save this amount?", color = if (dark) Color(0xFFF8FAFC) else Color(0xFF0F172A), fontWeight = FontWeight.Bold) },
+                text = { Text("I trust you to save this amount. Do you want to save ₹$currentDay for Day $currentDay?", color = if (dark) Color(0xFFCBD5E1) else Color(0xFF334155)) },
                 confirmButton = {
                     Button(onClick = {
                         showSaveConfirm = false
@@ -506,7 +505,7 @@ fun SavingsApp() {
                             successAmount = newValue - savedNow
                             showSuccess = true
                         }
-                    }) { Text("Confirm save") }
+                    }) { Text("Yes, save it") }
                 },
                 dismissButton = { TextButton(onClick = { showSaveConfirm = false }) { Text("Cancel") } }
             )
@@ -633,7 +632,6 @@ private fun SetupScreen(
     onNameNext: () -> Unit,
     onDate: (LocalDate) -> Unit
 ) {
-    val ctx = LocalContext.current
     var showDatePicker by remember(step) { mutableStateOf(false) }
     val today = LocalDate.now()
 
@@ -906,17 +904,16 @@ private fun SetupScreen(
     }
 
     if (showDatePicker) {
-        DatePickerDialog(
-            ctx,
-            { _, year, month, day ->
-                onDate(LocalDate.of(year, month + 1, day))
+        StyledCalendarDialog(
+            initialDate = today,
+            today = today,
+            dark = dark,
+            onDismiss = { showDatePicker = false },
+            onDateSelected = { chosen ->
                 showDatePicker = false
-            },
-            today.year, today.monthValue - 1, today.dayOfMonth
-        ).apply {
-            datePicker.minDate = today.atStartOfDay(java.time.ZoneId.systemDefault()).toInstant().toEpochMilli()
-            setOnCancelListener { showDatePicker = false }
-        }.show()
+                onDate(chosen)
+            }
+        )
     }
 }
 
@@ -944,9 +941,9 @@ private fun StyledCalendarDialog(
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Icon(Icons.Default.EditCalendar, null, tint = if (dark) BlueSoft else Blue)
                     Spacer(Modifier.width(10.dp))
-                    Text("Modify Start Date", fontSize = 18.sp, fontWeight = FontWeight.Bold)
+                    Text("Modify Start Date", fontSize = 18.sp, fontWeight = FontWeight.Bold, color = if (dark) Color(0xFFF8FAFC) else Color(0xFF0F172A))
                     Spacer(Modifier.weight(1f))
-                    IconButton(onClick = onDismiss) { Icon(Icons.Default.Close, "Close") }
+                    IconButton(onClick = onDismiss) { Icon(Icons.Default.Close, "Close", tint = if (dark) Color(0xFFF8FAFC) else Color(0xFF0F172A)) }
                 }
                 Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
                     IconButton(onClick = { if (month.isAfter(today.withDayOfMonth(1))) month = month.minusMonths(1) }, enabled = month.isAfter(today.withDayOfMonth(1))) {
@@ -957,7 +954,7 @@ private fun StyledCalendarDialog(
                 }
                 Row(Modifier.fillMaxWidth()) {
                     listOf("Sun","Mon","Tue","Wed","Thu","Fri","Sat").forEach {
-                        Text(it, Modifier.weight(1f), color = if (dark) Color(0xFFCBD5E1) else Color(0xFF475569), textAlign = TextAlign.Center, fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                        Text(it, Modifier.weight(1f), color = if (dark) Color(0xFFE2E8F0) else Color(0xFF334155), textAlign = TextAlign.Center, fontSize = 12.sp, fontWeight = FontWeight.Bold)
                     }
                 }
                 Spacer(Modifier.height(8.dp))
