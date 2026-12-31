@@ -646,13 +646,15 @@ fun SavingsApp() {
                 title = { Text("Savings history", fontWeight = FontWeight.Bold) },
                 text = {
                     LazyColumn(Modifier.heightIn(max = 440.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                        items((1..closedThrough).toList().reversed()) { day ->
+                        items((1..through).toList().reversed()) { day ->
                             val saved = entries[day] ?: 0L
                             val isComplete = saved >= day.toLong()
                             val isPartial = saved in 1 until day.toLong()
+                            val isToday = elapsed in 1..365 && day == currentDay
                             val statusText = when {
-                                isComplete -> "Complete"
+                                isComplete -> "Completed"
                                 isPartial -> "Partial"
+                                isToday -> "On progress"
                                 else -> "Missed"
                             }
                             val color = when {
@@ -690,7 +692,7 @@ fun SavingsApp() {
                                 }
                             }
                         }
-                        if (closedThrough == 0) item { Text("No previous days yet.", color = subtleText) }
+                        if (through == 0) item { Text("No challenge days yet.", color = subtleText) }
                     }
                 },
                 confirmButton = { TextButton(onClick = { showHistory = false }) { Text("Close", fontWeight = FontWeight.Bold) } }
@@ -1183,6 +1185,8 @@ private fun EmergencyBreakScreen(
         Modifier
             .fillMaxSize()
             .background(bg)
+            .statusBarsPadding()
+            .navigationBarsPadding()
             .padding(horizontal = 16.dp, vertical = 12.dp)
     ) {
         // Fixed Header shared identically by both Emergency Break and History
@@ -1394,13 +1398,13 @@ private fun EmergencyBreakScreen(
                             Row(
                                 modifier = Modifier
                                     .clip(RoundedCornerShape(99.dp))
-                                    .background(Green.copy(alpha = 0.12f))
+                                    .background(if (dark) Color(0xFF064E3B) else Color(0xFFDCFCE7))
                                     .padding(horizontal = 12.dp, vertical = 6.dp),
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
-                                Icon(Icons.Default.Shield, null, tint = GreenDeep, modifier = Modifier.size(15.dp))
-                                Spacer(Modifier.width(6.dp))
-                                Text("Your savings are protected", color = GreenDeep, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+                                Icon(Icons.Default.Shield, null, tint = if (dark) Color(0xFF6EE7B7) else Color(0xFF047857), modifier = Modifier.size(17.dp))
+                                Spacer(Modifier.width(7.dp))
+                                Text("Your savings are protected", color = if (dark) Color(0xFFD1FAE5) else Color(0xFF065F46), fontSize = 12.sp, fontWeight = FontWeight.Bold)
                             }
                         }
                     }
@@ -1498,9 +1502,14 @@ private fun EmergencyBreakScreen(
                     enabled = partialBreakCount < 6 && availableAmount > 0,
                     modifier = Modifier.fillMaxWidth().height(50.dp),
                     shape = RoundedCornerShape(14.dp),
-                    colors = ButtonDefaults.buttonColors(containerColor = Blue)
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = Blue,
+                        contentColor = Color.White,
+                        disabledContainerColor = if (dark) Color(0xFF334155) else Color(0xFFCBD5E1),
+                        disabledContentColor = if (dark) Color(0xFFE2E8F0) else Color(0xFF334155)
+                    )
                 ) {
-                    Icon(Icons.Default.AccountBalanceWallet, null, modifier = Modifier.size(18.dp))
+                    Icon(Icons.Default.AccountBalanceWallet, null, tint = Color.White, modifier = Modifier.size(18.dp))
                     Spacer(Modifier.width(8.dp))
                     Text("Break partially", fontWeight = FontWeight.Bold, fontSize = 14.sp)
                 }
@@ -1521,14 +1530,16 @@ private fun EmergencyBreakScreen(
     if (partialDialog) {
         AlertDialog(
             onDismissRequest = { partialDialog = false },
-            shape = RoundedCornerShape(28.dp),
+            modifier = Modifier.fillMaxWidth(0.96f),
+            shape = RoundedCornerShape(24.dp),
+            tonalElevation = 8.dp,
             containerColor = surface,
             titleContentColor = fg,
             textContentColor = muted,
-            title = { Text("Partial emergency break", fontWeight = FontWeight.Bold) },
+            title = { Text("Partial emergency break", color = fg, fontSize = 19.sp, fontWeight = FontWeight.ExtraBold) },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                    Text("Enter the amount you need and explain why you are breaking the savings lock.", color = muted, fontSize = 13.sp)
+                    Text("Enter the amount you need and explain why you are breaking the savings lock.", color = muted, fontSize = 14.sp, lineHeight = 21.sp)
                     Text("Available: ₹%,d".format(availableAmount), color = fg, fontWeight = FontWeight.Bold, fontSize = 14.sp)
                     OutlinedTextField(
                         amountText,
@@ -1536,7 +1547,16 @@ private fun EmergencyBreakScreen(
                         label = { Text("Amount to withdraw (₹)") },
                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                         singleLine = true,
-                        shape = RoundedCornerShape(12.dp),
+                        shape = RoundedCornerShape(14.dp),
+                        colors = OutlinedTextFieldDefaults.colors(
+                            focusedBorderColor = if (dark) BlueSoft else Blue,
+                            unfocusedBorderColor = border,
+                            focusedLabelColor = if (dark) BlueSoft else Blue,
+                            unfocusedLabelColor = muted,
+                            focusedTextColor = fg,
+                            unfocusedTextColor = fg,
+                            cursorColor = if (dark) BlueSoft else Blue
+                        ),
                         modifier = Modifier.fillMaxWidth()
                     )
                     OutlinedTextField(
@@ -1544,7 +1564,16 @@ private fun EmergencyBreakScreen(
                         { noteText = it },
                         label = { Text("Reason for emergency break") },
                         minLines = 2,
-                        shape = RoundedCornerShape(12.dp),
+                        shape = RoundedCornerShape(14.dp),
+                        colors = OutlinedTextFieldDefaults.colors(
+                            focusedBorderColor = if (dark) BlueSoft else Blue,
+                            unfocusedBorderColor = border,
+                            focusedLabelColor = if (dark) BlueSoft else Blue,
+                            unfocusedLabelColor = muted,
+                            focusedTextColor = fg,
+                            unfocusedTextColor = fg,
+                            cursorColor = if (dark) BlueSoft else Blue
+                        ),
                         modifier = Modifier.fillMaxWidth()
                     )
                 }
@@ -1564,14 +1593,16 @@ private fun EmergencyBreakScreen(
     if (completeDialog) {
         AlertDialog(
             onDismissRequest = { completeDialog = false },
-            shape = RoundedCornerShape(28.dp),
+            modifier = Modifier.fillMaxWidth(0.96f),
+            shape = RoundedCornerShape(24.dp),
+            tonalElevation = 8.dp,
             containerColor = surface,
             titleContentColor = fg,
             textContentColor = muted,
-            title = { Text("Break the challenge completely?", color = fg, fontWeight = FontWeight.Bold) },
+            title = { Text("Break the challenge completely?", color = fg, fontSize = 19.sp, fontWeight = FontWeight.ExtraBold) },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                    Text("This will unlock the savings box and reset your challenge.", color = muted, fontSize = 13.sp)
+                    Text("This will unlock the savings box and reset your challenge.", color = muted, fontSize = 14.sp, lineHeight = 21.sp)
                     Box(
                         Modifier
                             .fillMaxWidth()
@@ -1593,7 +1624,16 @@ private fun EmergencyBreakScreen(
                         { noteText = it },
                         label = { Text("Reason for emergency break") },
                         minLines = 2,
-                        shape = RoundedCornerShape(12.dp),
+                        shape = RoundedCornerShape(14.dp),
+                        colors = OutlinedTextFieldDefaults.colors(
+                            focusedBorderColor = if (dark) BlueSoft else Blue,
+                            unfocusedBorderColor = border,
+                            focusedLabelColor = if (dark) BlueSoft else Blue,
+                            unfocusedLabelColor = muted,
+                            focusedTextColor = fg,
+                            unfocusedTextColor = fg,
+                            cursorColor = if (dark) BlueSoft else Blue
+                        ),
                         modifier = Modifier.fillMaxWidth()
                     )
                 }
@@ -1793,7 +1833,7 @@ private fun DayCard(
                 ) { Text(if (saved == 0L) "Add amount" else "Add more", fontSize = 13.sp, fontWeight = FontWeight.Bold) }
             }
             if (partial) Text("₹${day - saved} more to complete today’s target.", color = if (dark) Color(0xFF94A3B8) else Muted, fontSize = 11.sp, modifier = Modifier.padding(top = 8.dp))
-            if (done) Text("Target reached! You can still add more before today ends.", color = if (dark) Color(0xFF34D399) else GreenDeep, fontSize = 12.sp, fontWeight = FontWeight.Medium, lineHeight = 17.sp, modifier = Modifier.padding(top = 10.dp))
+            if (done) Text("You can still add more before today ends.", color = if (dark) Color(0xFF34D399) else GreenDeep, fontSize = 12.sp, fontWeight = FontWeight.Medium, lineHeight = 17.sp, modifier = Modifier.padding(top = 10.dp))
         }
     }
 }
