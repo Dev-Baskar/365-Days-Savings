@@ -421,6 +421,49 @@ fun SavingsApp() {
             }
         }
 
+        if (showCalendar) {
+            LaunchedEffect(showCalendar) {
+                val tomorrow = today.plusDays(1)
+                val picker = DatePickerDialog(ctx, { _, year, month, day ->
+                    showCalendar = false
+                    Toast.makeText(ctx, "Selected " + LocalDate.of(year, month + 1, day), Toast.LENGTH_SHORT).show()
+                }, today.year, today.monthValue - 1, today.dayOfMonth)
+                picker.datePicker.minDate = today.atStartOfDay(java.time.ZoneId.systemDefault()).toInstant().toEpochMilli()
+                picker.datePicker.maxDate = tomorrow.atStartOfDay(java.time.ZoneId.systemDefault()).toInstant().toEpochMilli()
+                picker.setOnCancelListener { showCalendar = false }
+                picker.setOnDismissListener { showCalendar = false }
+                picker.show()
+            }
+        }
+
+        if (showResetConfirm) {
+            AlertDialog(
+                onDismissRequest = { showResetConfirm = false },
+                title = { Text("Reset challenge start date?") },
+                text = { Text("Changing the start date will permanently clear all saved entries and restart the challenge from Day 1. Continue?") },
+                confirmButton = { Button(onClick = { showResetConfirm = false; showResetDatePicker = true }) { Text("Continue") } },
+                dismissButton = { TextButton(onClick = { showResetConfirm = false }) { Text("Cancel") } }
+            )
+        }
+
+        if (showResetDatePicker) {
+            LaunchedEffect(showResetDatePicker) {
+                val tomorrow = today.plusDays(1)
+                val picker = DatePickerDialog(ctx, { _, year, month, day ->
+                    val chosen = LocalDate.of(year, month + 1, day)
+                    start = chosen
+                    entries = emptyMap()
+                    prefs.edit().putString("start", chosen.toString()).putString("entries", "").apply()
+                    showResetDatePicker = false
+                }, today.year, today.monthValue - 1, today.dayOfMonth)
+                picker.datePicker.minDate = today.atStartOfDay(java.time.ZoneId.systemDefault()).toInstant().toEpochMilli()
+                picker.datePicker.maxDate = tomorrow.atStartOfDay(java.time.ZoneId.systemDefault()).toInstant().toEpochMilli()
+                picker.setOnCancelListener { showResetDatePicker = false }
+                picker.setOnDismissListener { showResetDatePicker = false }
+                picker.show()
+            }
+        }
+
         if (showAdd) {
             AlertDialog(
                 onDismissRequest = { showAdd = false },
@@ -798,7 +841,8 @@ private fun SetupScreen(
             },
             today.year, today.monthValue - 1, today.dayOfMonth
         ).apply {
-            datePicker.maxDate = Long.MAX_VALUE
+            datePicker.minDate = today.atStartOfDay(java.time.ZoneId.systemDefault()).toInstant().toEpochMilli()
+            datePicker.maxDate = today.plusDays(1).atStartOfDay(java.time.ZoneId.systemDefault()).toInstant().toEpochMilli
             setOnCancelListener { showDatePicker = false }
         }.show()
     }
