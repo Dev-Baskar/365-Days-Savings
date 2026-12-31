@@ -89,6 +89,7 @@ fun SavingsApp() {
     var amountInput by remember { mutableStateOf("") }
     var successAmount by remember { mutableLongStateOf(0L) }
     var showSuccess by remember { mutableStateOf(false) }
+    var showSaveConfirm by remember { mutableStateOf(false) }
 
     val today = LocalDate.now()
     LaunchedEffect(start) { while (true) { clockNow = LocalDateTime.now(); delay(1000) } }
@@ -231,16 +232,16 @@ fun SavingsApp() {
                         Row(
                             modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(24.dp))
                                 .background(Brush.horizontalGradient(listOf(Color(0xFF8B21F5), Color(0xFF273EDB), Color(0xFF08A9F4))))
-                                .padding(horizontal = 18.dp, vertical = 18.dp),
+                                .padding(horizontal = 16.dp, vertical = 12.dp),
                             verticalAlignment = Alignment.CenterVertically
                         ) {
-                            Text("🏆", fontSize = 48.sp)
+                            Text("🏆", fontSize = 40.sp)
                             Spacer(Modifier.width(14.dp))
-                            Box(Modifier.width(2.dp).height(58.dp).background(Color.White.copy(alpha = .55f)))
+                            Box(Modifier.width(2.dp).height(48.dp).background(Color.White.copy(alpha = .55f)))
                             Spacer(Modifier.width(14.dp))
                             Column {
-                                Text("365 Days Savings", color = Color.White, fontSize = 23.sp, fontWeight = FontWeight.ExtraBold)
-                                Text("Save Daily. Achieve Big!", color = Color.White.copy(alpha = .88f), fontSize = 14.sp)
+                                Text("365 Days Savings", color = Color.White, fontSize = 21.sp, fontWeight = FontWeight.ExtraBold)
+                                Text("Save Daily. Achieve Big!", color = Color.White.copy(alpha = .92f), fontSize = 13.sp)
                             }
                         }
                     }
@@ -398,15 +399,15 @@ fun SavingsApp() {
                                 }
                                 Spacer(Modifier.height(16.dp))
                                 Box(
-                                    Modifier.fillMaxWidth().height(54.dp).clip(RoundedCornerShape(16.dp))
+                                    Modifier.fillMaxWidth().height(46.dp).clip(RoundedCornerShape(14.dp))
                                         .background(Brush.horizontalGradient(listOf(Color(0xFF08A9F4), Color(0xFF1765F5), Color(0xFF8B21F5))))
                                         .clickable { showResetConfirm = true },
                                     contentAlignment = Alignment.Center
                                 ) {
                                     Row(verticalAlignment = Alignment.CenterVertically) {
-                                        Icon(Icons.Default.EditCalendar, null, tint = Color.White, modifier = Modifier.size(22.dp))
+                                        Icon(Icons.Default.EditCalendar, null, tint = Color.White, modifier = Modifier.size(19.dp))
                                         Spacer(Modifier.width(10.dp))
-                                        Text("Modify Start Date", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 17.sp)
+                                        Text("Modify Start Date", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 15.sp)
                                     }
                                 }
                             }
@@ -470,13 +471,7 @@ fun SavingsApp() {
                                 today = true,
                                 dark = dark,
                                 borderColor = cardBorder,
-                                onSave = {
-                                    if (saved < currentDay) {
-                                        val newValue = currentDay.toLong()
-                                        entries = entries + (currentDay to newValue); save(prefs, entries)
-                                        successAmount = newValue - saved; showSuccess = true
-                                    }
-                                },
+                                onSave = { if (saved < currentDay) showSaveConfirm = true },
                                 onAdd = { amountInput = ""; showAdd = true }
                             )
                         }
@@ -493,6 +488,28 @@ fun SavingsApp() {
                     }
                 }
             }
+        }
+
+        if (showSaveConfirm) {
+            AlertDialog(
+                onDismissRequest = { showSaveConfirm = false },
+                title = { Text("Confirm today’s savings") },
+                text = { Text("Save ₹$currentDay for Day $currentDay? This will record today’s target as saved.") },
+                confirmButton = {
+                    Button(onClick = {
+                        showSaveConfirm = false
+                        val savedNow = entries[currentDay] ?: 0L
+                        if (savedNow < currentDay) {
+                            val newValue = currentDay.toLong()
+                            entries = entries + (currentDay to newValue)
+                            save(prefs, entries)
+                            successAmount = newValue - savedNow
+                            showSuccess = true
+                        }
+                    }) { Text("Confirm save") }
+                },
+                dismissButton = { TextButton(onClick = { showSaveConfirm = false }) { Text("Cancel") } }
+            )
         }
 
         if (showResetConfirm) {
@@ -933,14 +950,14 @@ private fun StyledCalendarDialog(
                 }
                 Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
                     IconButton(onClick = { if (month.isAfter(today.withDayOfMonth(1))) month = month.minusMonths(1) }, enabled = month.isAfter(today.withDayOfMonth(1))) {
-                        Icon(Icons.Default.ChevronLeft, "Previous month")
+                        Icon(Icons.Default.ChevronLeft, "Previous month", tint = if (dark) Color(0xFFF8FAFC) else Color(0xFF0F172A))
                     }
-                    Text(month.month.name.lowercase().replaceFirstChar { it.uppercase() } + " " + month.year, fontSize = 19.sp, fontWeight = FontWeight.Bold)
-                    IconButton(onClick = { month = month.plusMonths(1) }) { Icon(Icons.Default.ChevronRight, "Next month") }
+                    Text(month.month.name.lowercase().replaceFirstChar { it.uppercase() } + " " + month.year, fontSize = 19.sp, fontWeight = FontWeight.Bold, color = if (dark) Color(0xFFF8FAFC) else Color(0xFF0F172A))
+                    IconButton(onClick = { month = month.plusMonths(1) }) { Icon(Icons.Default.ChevronRight, "Next month", tint = if (dark) Color(0xFFF8FAFC) else Color(0xFF0F172A)) }
                 }
                 Row(Modifier.fillMaxWidth()) {
                     listOf("Sun","Mon","Tue","Wed","Thu","Fri","Sat").forEach {
-                        Text(it, Modifier.weight(1f), color = muted, textAlign = TextAlign.Center, fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                        Text(it, Modifier.weight(1f), color = if (dark) Color(0xFFCBD5E1) else Color(0xFF475569), textAlign = TextAlign.Center, fontSize = 12.sp, fontWeight = FontWeight.Bold)
                     }
                 }
                 Spacer(Modifier.height(8.dp))
@@ -956,15 +973,13 @@ private fun StyledCalendarDialog(
                                     .then(if (enabled) Modifier.clickable { onDateSelected(date!!) } else Modifier),
                                 contentAlignment = Alignment.Center
                             ) {
-                                if (date != null) Text(date.dayOfMonth.toString(), color = if (selected) Color.White else if (enabled) MaterialTheme.colorScheme.onSurface else muted.copy(alpha = .45f), fontWeight = if (selected) FontWeight.ExtraBold else FontWeight.Medium)
+                                if (date != null) Text(date.dayOfMonth.toString(), color = if (selected) Color.White else if (enabled) { if (dark) Color(0xFFF8FAFC) else Color(0xFF0F172A) } else { if (dark) Color(0xFF64748B) else Color(0xFF94A3B8) }, fontWeight = if (selected) FontWeight.ExtraBold else FontWeight.Medium)
                             }
                         }
                     }
                 }
                 Spacer(Modifier.height(12.dp))
-                Text("Past dates are unavailable. Choose today or a future date.", color = muted, fontSize = 12.sp)
-                Spacer(Modifier.height(8.dp))
-                TextButton(onClick = onDismiss, modifier = Modifier.align(Alignment.End)) { Text("Cancel") }
+                 TextButton(onClick = onDismiss, modifier = Modifier.align(Alignment.End)) { Text("Cancel", color = if (dark) BlueSoft else Blue) }
             }
         }
     }
