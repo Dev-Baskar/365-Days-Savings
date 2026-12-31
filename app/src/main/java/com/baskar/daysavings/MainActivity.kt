@@ -4,12 +4,10 @@ import android.os.Bundle
 import android.Manifest
 import android.content.pm.PackageManager
 import android.os.Build
-import android.app.TimePickerDialog
 import androidx.compose.foundation.isSystemInDarkTheme
 import kotlinx.coroutines.delay
 import java.time.Duration
 import java.time.LocalDateTime
-import java.time.LocalTime
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.compose.BackHandler
@@ -81,7 +79,6 @@ fun SavingsApp() {
     val prefs = remember { ctx.getSharedPreferences("savings365", 0) }
     var name by remember { mutableStateOf(prefs.getString("name", "") ?: "") }
     var start by remember { mutableStateOf(prefs.getString("start", null)?.let { LocalDate.parse(it) }) }
-    var startTime by remember { mutableStateOf(prefs.getString("startTime", "09:00") ?: "09:00") }
     var entries by remember { mutableStateOf(load(prefs)) }
     var introSeen by remember { mutableStateOf(prefs.getBoolean("introSeen", false)) }
     var setupStep by remember { mutableIntStateOf(if (!introSeen) 0 else if (name.isBlank()) 1 else if (start == null) 2 else 3) }
@@ -106,9 +103,9 @@ fun SavingsApp() {
     var emergencyLogs by remember { mutableStateOf(loadEmergencyLogs(prefs)) }
 
     val today = LocalDate.now()
-    LaunchedEffect(start, startTime) { scheduleSavingsNotifications(ctx, start, startTime) }
+    LaunchedEffect(start) { scheduleSavingsNotifications(ctx, start) }
     LaunchedEffect(start) { while (true) { clockNow = LocalDateTime.now(); delay(1000) } }
-    val scheduledStart = start?.atTime(LocalTime.parse(startTime))
+    val scheduledStart = start?.atStartOfDay()
     val elapsed = scheduledStart?.let { if (LocalDateTime.now().isBefore(it)) 0 else ChronoUnit.DAYS.between(it.toLocalDate(), today).toInt() + 1 } ?: 0
     val currentDay = elapsed.coerceIn(1, 365)
     val through = if (elapsed < 1) 0 else elapsed.coerceAtMost(365)
@@ -178,11 +175,10 @@ fun SavingsApp() {
                         setupStep = 2
                     }
                 },
-                onDate = { chosen, chosenTime ->
+                onDate = { chosen ->
                     start = chosen
-                    startTime = chosenTime
                     entries = emptyMap()
-                    prefs.edit().putString("start", chosen.toString()).putString("startTime", chosenTime).putString("entries", "").apply()
+                    prefs.edit().putString("start", chosen.toString()).remove("startTime").putString("entries", "").apply()
                     setupStep = 3
                 }
             )
@@ -201,8 +197,8 @@ fun SavingsApp() {
                 onCompleteBreak = { note ->
                     emergencyLogs = emergencyLogs + EmergencyLog(LocalDateTime.now().toString(), "Complete break", total, note)
                     saveEmergencyLogs(prefs, emergencyLogs)
-                    start = today; startTime = LocalTime.now().toString().take(5); entries = emptyMap(); withdrawn = 0L; partialBreakCount = 0
-                    prefs.edit().putString("start", today.toString()).putString("startTime", startTime).putString("entries", "").putLong("emergencyWithdrawn", 0L).putInt("partialBreakCount", 0).apply()
+                    start = today; entries = emptyMap(); withdrawn = 0L; partialBreakCount = 0
+                    prefs.edit().putString("start", today.toString()).remove("startTime").putString("entries", "").putLong("emergencyWithdrawn", 0L).putInt("partialBreakCount", 0).apply()
                     showEmergency = false; emergencyHistory = false
                 }
             )
@@ -600,12 +596,9 @@ fun SavingsApp() {
                 dark = dark,
                 onDismiss = { showResetDatePicker = false },
                 onDateSelected = { chosen ->
-                    TimePickerDialog(ctx, { _, hour, minute ->
-                        start = chosen
-                        startTime = "%02d:%02d".format(hour, minute)
-                        entries = emptyMap()
-                        prefs.edit().putString("start", chosen.toString()).putString("startTime", startTime).putString("entries", "").apply()
-                    }, LocalTime.parse(startTime).hour, LocalTime.parse(startTime).minute, false).show()
+                    start = chosen
+                    entries = emptyMap()
+                    prefs.edit().putString("start", chosen.toString()).remove("startTime").putString("entries", "").apply()
                     showResetDatePicker = false
                 }
             )
@@ -730,10 +723,9 @@ private fun SetupScreen(
     onNameChange: (String) -> Unit,
     onAgree: () -> Unit,
     onNameNext: () -> Unit,
-    onDate: (LocalDate, String) -> Unit
+    onDate: (LocalDate) -> Unit
 ) {
     var showDatePicker by remember(step) { mutableStateOf(false) }
-    val context = LocalContext.current
     val today = LocalDate.now()
 
     val infinite = rememberInfiniteTransition(label = "setup-infinite")
@@ -1013,7 +1005,7 @@ private fun SetupScreen(
             onDismiss = { showDatePicker = false },
             onDateSelected = { chosen ->
                 showDatePicker = false
-                TimePickerDialog(context, { _, hour, minute -> onDate(chosen, "%02d:%02d".format(hour, minute)) }, 9, 0, false).show()
+                onDate(chosen)
             }
         )
     }
