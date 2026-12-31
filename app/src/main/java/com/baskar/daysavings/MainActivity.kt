@@ -1197,6 +1197,7 @@ private fun DayCard(
                 ) { Text(if (saved == 0L) "Add amount" else "Add more", fontSize = 12.sp, fontWeight = FontWeight.Bold) }
             }
             if (partial) Text("₹${day - saved} more to complete today’s target.", color = if (dark) Color(0xFF94A3B8) else Muted, fontSize = 11.sp, modifier = Modifier.padding(top = 8.dp))
+            if (done) Text("You can still add more before today ends.", color = if (dark) Color(0xFF94A3B8) else Muted, fontSize = 11.sp, modifier = Modifier.padding(top = 8.dp))
         }
     }
 }
