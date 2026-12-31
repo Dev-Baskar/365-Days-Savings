@@ -7,6 +7,7 @@ import java.time.Duration
 import java.time.LocalDateTime
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
+import androidx.activity.compose.BackHandler
 import androidx.compose.animation.*
 import androidx.compose.animation.core.*
 import androidx.compose.foundation.BorderStroke
@@ -660,11 +661,13 @@ fun SavingsApp() {
                             val color = when {
                                 isComplete -> Green
                                 isPartial -> if (dark) BlueSoft else Blue
+                                isToday -> Gold
                                 else -> Red
                             }
                             val icon = when {
                                 isComplete -> Icons.Default.CheckCircle
-                                isPartial -> Icons.Default.Schedule
+                                isPartial -> Icons.Default.PendingActions
+                                isToday -> Icons.Default.HourglassTop
                                 else -> Icons.Default.Cancel
                             }
                             Row(
@@ -1181,6 +1184,10 @@ private fun EmergencyBreakScreen(
         }
     }
 
+    BackHandler(enabled = true) {
+        if (showHistory) onCloseHistory() else onBack()
+    }
+
     Column(
         Modifier
             .fillMaxSize()
@@ -1551,6 +1558,8 @@ private fun EmergencyBreakScreen(
                         colors = OutlinedTextFieldDefaults.colors(
                             focusedBorderColor = if (dark) BlueSoft else Blue,
                             unfocusedBorderColor = border,
+                            disabledBorderColor = border,
+                            errorBorderColor = Red,
                             focusedLabelColor = if (dark) BlueSoft else Blue,
                             unfocusedLabelColor = muted,
                             focusedTextColor = fg,
@@ -1568,6 +1577,8 @@ private fun EmergencyBreakScreen(
                         colors = OutlinedTextFieldDefaults.colors(
                             focusedBorderColor = if (dark) BlueSoft else Blue,
                             unfocusedBorderColor = border,
+                            disabledBorderColor = border,
+                            errorBorderColor = Red,
                             focusedLabelColor = if (dark) BlueSoft else Blue,
                             unfocusedLabelColor = muted,
                             focusedTextColor = fg,
@@ -1628,6 +1639,8 @@ private fun EmergencyBreakScreen(
                         colors = OutlinedTextFieldDefaults.colors(
                             focusedBorderColor = if (dark) BlueSoft else Blue,
                             unfocusedBorderColor = border,
+                            disabledBorderColor = border,
+                            errorBorderColor = Red,
                             focusedLabelColor = if (dark) BlueSoft else Blue,
                             unfocusedLabelColor = muted,
                             focusedTextColor = fg,
