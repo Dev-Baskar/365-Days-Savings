@@ -876,7 +876,7 @@ private fun SetupScreen(
             today.year, today.monthValue - 1, today.dayOfMonth
         ).apply {
             datePicker.minDate = today.atStartOfDay(java.time.ZoneId.systemDefault()).toInstant().toEpochMilli()
-            datePicker.maxDate = today.plusDays(1).atStartOfDay(java.time.ZoneId.systemDefault()).toInstant().toEpochMilli
+            datePicker.maxDate = today.plusDays(1).atStartOfDay(java.time.ZoneId.systemDefault()).toInstant().toEpochMilli()
             setOnCancelListener { showDatePicker = false }
         }.show()
     }
