@@ -1256,14 +1256,26 @@ private fun EmergencyBreakScreen(
 
 
 @Composable
-private fun Metric(label: String, value: String, color: Color, modifier: Modifier) {
+private fun Metric(
+    label: String,
+    value: String,
+    color: Color,
+    modifier: Modifier,
+    icon: androidx.compose.ui.graphics.vector.ImageVector? = null
+) {
     Column(
         modifier
             .clip(RoundedCornerShape(16.dp))
             .background(Color.White.copy(alpha = .12f))
             .padding(horizontal = 12.dp, vertical = 10.dp)
     ) {
-        Text(label, fontSize = 9.sp, color = Color.White.copy(alpha = .74f), fontWeight = FontWeight.Bold, letterSpacing = 0.8.sp)
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            if (icon != null) {
+                Icon(icon, contentDescription = null, tint = Color.White.copy(alpha = .82f), modifier = Modifier.size(12.dp))
+                Spacer(Modifier.width(4.dp))
+            }
+            Text(label, fontSize = 9.sp, color = Color.White.copy(alpha = .74f), fontWeight = FontWeight.Bold, letterSpacing = 0.8.sp)
+        }
         Spacer(Modifier.height(4.dp))
         Text(value, fontWeight = FontWeight.ExtraBold, color = color, fontSize = 16.sp)
     }
