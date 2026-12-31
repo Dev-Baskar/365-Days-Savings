@@ -800,6 +800,10 @@ private fun SetupScreen(
                                         onClick = onAgree,
                                         interactionSource = btnInteraction,
                                         shape = RoundedCornerShape(14.dp),
+                                        colors = ButtonDefaults.buttonColors(
+                                            containerColor = BlueSoft,
+                                            contentColor = Color.White
+                                        ),
                                         modifier = Modifier
                                             .fillMaxWidth()
                                             .height(50.dp)
@@ -877,7 +881,9 @@ private fun SetupScreen(
                                             color = Red,
                                             fontSize = 12.sp,
                                             lineHeight = 19.sp,
-                                            fontWeight = FontWeight.Medium
+                                            fontWeight = FontWeight.Medium,
+                                            textAlign = TextAlign.Center,
+                                            modifier = Modifier.fillMaxWidth()
                                         )
                                     }
                                     Spacer(Modifier.height(22.dp))
@@ -1182,9 +1188,10 @@ private fun DayCard(
                         .graphicsLayer { scaleX = saveScale; scaleY = saveScale },
                     shape = RoundedCornerShape(12.dp),
                     colors = ButtonDefaults.buttonColors(
-                        containerColor = if (done) Green else Blue,
-                        disabledContainerColor = Green.copy(alpha = .16f),
-                        disabledContentColor = Green
+                        containerColor = if (done) GreenDeep else Blue,
+                        contentColor = Color.White,
+                        disabledContainerColor = GreenDeep,
+                        disabledContentColor = Color.White
                     ),
                     contentPadding = PaddingValues(vertical = 11.dp)
                 ) { Text(if (done) "Target reached" else "Save ₹$day", fontSize = 12.sp, fontWeight = FontWeight.Bold) }
