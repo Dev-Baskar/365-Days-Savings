@@ -7,6 +7,7 @@ import androidx.activity.compose.setContent
 import androidx.compose.animation.*
 import androidx.compose.animation.core.*
 import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.animateContentSize
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -20,6 +21,7 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
@@ -120,7 +122,7 @@ fun SavingsApp() {
                     contentPadding = PaddingValues(top = 8.dp, bottom = 28.dp)
                 ) {
                     item {
-                        Card(shape = RoundedCornerShape(24.dp), elevation = CardDefaults.cardElevation(2.dp)) {
+                        Card(shape = RoundedCornerShape(24.dp), elevation = CardDefaults.cardElevation(2.dp), modifier = Modifier.animateContentSize(spring(dampingRatio = .72f))) {
                             Column(Modifier.padding(20.dp)) {
                                 Row(verticalAlignment = Alignment.CenterVertically) {
                                     Text("TOTAL SAVED", color = Muted, fontSize = 11.sp, fontWeight = FontWeight.Bold)
@@ -137,15 +139,16 @@ fun SavingsApp() {
                         }
                     }
                     item {
-                        Card(shape = RoundedCornerShape(20.dp)) {
+                        Card(shape = RoundedCornerShape(20.dp), modifier = Modifier.animateContentSize(spring(dampingRatio = .72f))) {
                             Column(Modifier.padding(18.dp)) {
                                 Row {
                                     Text("Your progress", fontWeight = FontWeight.Bold, fontSize = 17.sp)
                                     Spacer(Modifier.weight(1f))
-                                    Text("${completed * 100 / 365}%", color = Blue, fontWeight = FontWeight.Bold)
+                                    val animatedPercent by animateIntAsState(completed * 100 / 365, tween(700, easing = FastOutSlowInEasing), label = "percent")
+                                    Text("$animatedPercent%", color = Blue, fontWeight = FontWeight.Bold)
                                 }
                                 Spacer(Modifier.height(10.dp))
-                                LinearProgressIndicator(progress = { progress }, modifier = Modifier.fillMaxWidth().height(9.dp).clip(RoundedCornerShape(10.dp)))
+                                LinearProgressIndicator(progress = { progress }, modifier = Modifier.fillMaxWidth().height(9.dp).clip(RoundedCornerShape(10.dp)), trackColor = Blue.copy(alpha = .10f))
                                 Spacer(Modifier.height(12.dp))
                                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                                     Stat("Completed", completed, Green); Stat("Partial", partial, Blue); Stat("Missed", missed, Red); Stat("Remaining", 365 - completed, Muted)
@@ -310,20 +313,39 @@ private fun SetupScreen(
 @Composable
 private fun SavingsSuccessDialog(amount: Long, onClose: () -> Unit) {
     var visible by remember { mutableStateOf(false) }
+    val celebration = rememberInfiniteTransition(label = "celebration")
+    val bob by celebration.animateFloat(
+        initialValue = -5f, targetValue = 5f,
+        animationSpec = infiniteRepeatable(tween(650, easing = FastOutSlowInEasing), RepeatMode.Reverse),
+        label = "piggy-bob"
+    )
+    val coinTurn by celebration.animateFloat(
+        initialValue = -12f, targetValue = 12f,
+        animationSpec = infiniteRepeatable(tween(900, easing = FastOutSlowInEasing), RepeatMode.Reverse),
+        label = "coin-turn"
+    )
     LaunchedEffect(Unit) { visible = true }
     Dialog(onDismissRequest = onClose) {
         Card(shape = RoundedCornerShape(26.dp)) {
             Column(Modifier.padding(24.dp).fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
-                AnimatedVisibility(visible, enter = scaleIn(spring(dampingRatio = .45f)) + fadeIn()) {
-                    Text("🐷", fontSize = 82.sp)
+                AnimatedVisibility(visible, enter = scaleIn(spring(dampingRatio = .38f, stiffness = 320f)) + fadeIn(tween(350))) {
+                    Text("🐷", modifier = Modifier.graphicsLayer { translationY = bob; scaleX = 1f + bob / 100f; scaleY = 1f + bob / 100f }, fontSize = 82.sp)
                 }
                 Spacer(Modifier.height(8.dp))
-                AnimatedVisibility(visible, enter = slideInVertically(initialOffsetY = { -80 }) + fadeIn()) {
-                    Text("🪙  🪙  🪙", fontSize = 28.sp)
+                AnimatedVisibility(visible, enter = slideInVertically(initialOffsetY = { -100 }, animationSpec = spring(dampingRatio = .55f)) + fadeIn(tween(500))) {
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Text("🪙", modifier = Modifier.graphicsLayer { rotationZ = -coinTurn; translationY = bob }, fontSize = 28.sp)
+                        Text("🪙", modifier = Modifier.graphicsLayer { rotationZ = coinTurn; translationY = -bob }, fontSize = 34.sp)
+                        Text("🪙", modifier = Modifier.graphicsLayer { rotationZ = -coinTurn; translationY = bob }, fontSize = 28.sp)
+                    }
                 }
                 Spacer(Modifier.height(12.dp))
-                Text("Nice saving!", fontSize = 22.sp, fontWeight = FontWeight.Bold, color = Green)
-                Text("₹%,d added to your money box".format(amount), color = Muted, fontSize = 14.sp)
+                AnimatedVisibility(visible, enter = slideInVertically(initialOffsetY = { 35 }) + fadeIn(tween(650))) {
+                    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                        Text("Nice saving!", fontSize = 22.sp, fontWeight = FontWeight.Bold, color = Green)
+                        Text("₹%,d added to your money box".format(amount), color = Muted, fontSize = 14.sp)
+                    }
+                }
                 Spacer(Modifier.height(20.dp))
                 Button(onClick = onClose, modifier = Modifier.fillMaxWidth()) { Text("Done") }
             }
@@ -349,11 +371,11 @@ private fun DayCard(day: Int, saved: Long, today: Boolean, onSave: () -> Unit, o
     val done = saved >= day.toLong()
     val partial = saved > 0L && !done
     val accent = if (done) Green else if (partial) Blue else Blue
-    Card(shape = RoundedCornerShape(20.dp), border = androidx.compose.foundation.BorderStroke(1.5.dp, Blue.copy(alpha = .35f))) {
+    Card(shape = RoundedCornerShape(20.dp), border = androidx.compose.foundation.BorderStroke(1.5.dp, Blue.copy(alpha = .35f)), modifier = Modifier.animateContentSize(spring(dampingRatio = .68f))) {
         Column(Modifier.padding(16.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Box(Modifier.size(46.dp).clip(RoundedCornerShape(14.dp)).background(accent.copy(alpha = .12f)), contentAlignment = Alignment.Center) {
-                    AnimatedContent(done, label = "day-status") { if (it) Icon(Icons.Default.CheckCircle, null, tint = Green) else Text(day.toString(), fontWeight = FontWeight.Bold, color = Blue, fontSize = 20.sp) }
+                    AnimatedContent(done, transitionSpec = { (scaleIn(spring(dampingRatio = .4f)) + fadeIn()) togetherWith (scaleOut(tween(120)) + fadeOut()) }, label = "day-status") { if (it) Icon(Icons.Default.CheckCircle, null, tint = Green, modifier = Modifier.size(28.dp)) else Text(day.toString(), fontWeight = FontWeight.Bold, color = Blue, fontSize = 20.sp) }
                 }
                 Spacer(Modifier.width(12.dp))
                 Column(Modifier.weight(1f)) { Text("Today · Day $day", fontWeight = FontWeight.Bold, fontSize = 17.sp); Text("Your daily target", color = Muted, fontSize = 12.sp) }
