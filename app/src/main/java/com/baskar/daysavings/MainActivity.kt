@@ -13,6 +13,7 @@ import androidx.compose.animation.core.*
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.*
@@ -79,6 +80,7 @@ fun SavingsApp() {
     val systemDark = isSystemInDarkTheme()
     val dark = when (themeMode) { "dark" -> true; "light" -> false; else -> systemDark }
     var showResetDatePicker by remember { mutableStateOf(false) }
+    var calendarMonth by remember { mutableStateOf(LocalDate.now().withDayOfMonth(1)) }
     var showResetConfirm by remember { mutableStateOf(false) }
     var clockNow by remember { mutableStateOf(LocalDateTime.now()) }
     var hidden by remember { mutableStateOf(true) }
@@ -224,6 +226,25 @@ fun SavingsApp() {
                     verticalArrangement = Arrangement.spacedBy(16.dp),
                     contentPadding = PaddingValues(top = 8.dp, bottom = 32.dp)
                 ) {
+                    // Savings challenge banner
+                    item {
+                        Row(
+                            modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(24.dp))
+                                .background(Brush.horizontalGradient(listOf(Color(0xFF8B21F5), Color(0xFF273EDB), Color(0xFF08A9F4))))
+                                .padding(horizontal = 18.dp, vertical = 18.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Text("🏆", fontSize = 48.sp)
+                            Spacer(Modifier.width(14.dp))
+                            Box(Modifier.width(2.dp).height(58.dp).background(Color.White.copy(alpha = .55f)))
+                            Spacer(Modifier.width(14.dp))
+                            Column {
+                                Text("365 Days Savings", color = Color.White, fontSize = 23.sp, fontWeight = FontWeight.ExtraBold)
+                                Text("Save Daily. Achieve Big!", color = Color.White.copy(alpha = .88f), fontSize = 14.sp)
+                            }
+                        }
+                    }
+
                     // Hero Balance Card
                     item {
                         val heroBrush = if (dark) {
@@ -327,7 +348,11 @@ fun SavingsApp() {
                         ) {
                             Column(Modifier.padding(20.dp)) {
                                 Row(verticalAlignment = Alignment.CenterVertically) {
-                                    Text("Your progress", fontWeight = FontWeight.Bold, fontSize = 17.sp)
+                                    Row(verticalAlignment = Alignment.CenterVertically) {
+                                        Icon(Icons.Default.InsertChart, null, tint = if (dark) BlueSoft else Blue, modifier = Modifier.size(25.dp))
+                                        Spacer(Modifier.width(9.dp))
+                                        Text("Your progress", fontWeight = FontWeight.Bold, fontSize = 17.sp)
+                                    }
                                     Spacer(Modifier.weight(1f))
                                     val animatedPercent by animateIntAsState(
                                         completed * 100 / 365,
@@ -372,27 +397,30 @@ fun SavingsApp() {
                                     Stat("Remaining", 365 - completed, subtleText, dark)
                                 }
                                 Spacer(Modifier.height(16.dp))
-                                OutlinedButton(
-                                    onClick = { showResetConfirm = true },
-                                    modifier = Modifier.fillMaxWidth(),
-                                    shape = RoundedCornerShape(12.dp),
-                                    contentPadding = PaddingValues(horizontal = 12.dp, vertical = 10.dp)
+                                Box(
+                                    Modifier.fillMaxWidth().height(54.dp).clip(RoundedCornerShape(16.dp))
+                                        .background(Brush.horizontalGradient(listOf(Color(0xFF08A9F4), Color(0xFF1765F5), Color(0xFF8B21F5))))
+                                        .clickable { showResetConfirm = true },
+                                    contentAlignment = Alignment.Center
                                 ) {
-                                    Icon(Icons.Default.EditCalendar, null, modifier = Modifier.size(18.dp))
-                                    Spacer(Modifier.width(8.dp))
-                                    Text("Modify start date", fontWeight = FontWeight.SemiBold)
+                                    Row(verticalAlignment = Alignment.CenterVertically) {
+                                        Icon(Icons.Default.EditCalendar, null, tint = Color.White, modifier = Modifier.size(22.dp))
+                                        Spacer(Modifier.width(10.dp))
+                                        Text("Modify Start Date", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 17.sp)
+                                    }
                                 }
                             }
                         }
                     }
 
-                    // Daily Challenge Header
+                    // Daily Challenge Header: lightning icon and History action
                     item {
-                        Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                            Row(verticalAlignment = Alignment.CenterVertically) {
-                                Text("Daily challenge", fontSize = 19.sp, fontWeight = FontWeight.ExtraBold)
-                                Spacer(Modifier.weight(1f))
-                                FilledTonalButton(
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Icon(Icons.Default.Bolt, null, tint = Gold, modifier = Modifier.size(29.dp))
+                            Spacer(Modifier.width(9.dp))
+                            Text("Daily Challenge", fontSize = 19.sp, fontWeight = FontWeight.ExtraBold)
+                            Spacer(Modifier.weight(1f))
+                            FilledTonalButton(
                                 onClick = { showHistory = true },
                                 shape = RoundedCornerShape(12.dp),
                                 contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp),
@@ -403,8 +431,7 @@ fun SavingsApp() {
                             ) {
                                 Icon(Icons.Default.History, "Savings history", modifier = Modifier.size(16.dp))
                                 Spacer(Modifier.width(6.dp))
-                                    Text("History", fontSize = 12.sp, fontWeight = FontWeight.Bold)
-                                }
+                                Text("History", fontSize = 12.sp, fontWeight = FontWeight.Bold)
                             }
                         }
                     }
@@ -418,7 +445,21 @@ fun SavingsApp() {
                             val hoursLeft = (remaining % 86400) / 3600
                             val minutesLeft = (remaining % 3600) / 60
                             val secondsLeft = remaining % 60
-                            InfoCard("Your challenge starts on $start.\n\nStarts in: %02d days %02d:%02d:%02d".format(daysLeft, hoursLeft, minutesLeft, secondsLeft), cardBorder, subtleText)
+                            Surface(
+                                shape = RoundedCornerShape(22.dp), color = MaterialTheme.colorScheme.surface,
+                                border = BorderStroke(1.5.dp, cardBorder), modifier = Modifier.fillMaxWidth()
+                            ) {
+                                Row(Modifier.padding(18.dp), verticalAlignment = Alignment.CenterVertically) {
+                                    Column(Modifier.weight(1f)) {
+                                        Text("⚡  Daily Challenge", fontWeight = FontWeight.ExtraBold, fontSize = 17.sp)
+                                        Spacer(Modifier.height(12.dp))
+                                        Text("%02dd : %02dh : %02dm : %02ds".format(daysLeft, hoursLeft, minutesLeft, secondsLeft), color = Gold, fontWeight = FontWeight.ExtraBold, fontSize = 21.sp)
+                                        Spacer(Modifier.height(7.dp))
+                                        Text("Challenge starts on $start", color = subtleText, fontSize = 13.sp)
+                                    }
+                                    Text("🗓️", fontSize = 54.sp)
+                                }
+                            }
                         } else if (elapsed > 365) {
                             InfoCard("Your 365-day savings challenge is complete. Well done, $name!", cardBorder, subtleText)
                         } else {
@@ -465,19 +506,18 @@ fun SavingsApp() {
         }
 
         if (showResetDatePicker) {
-            LaunchedEffect(showResetDatePicker) {
-                val picker = DatePickerDialog(ctx, { _, year, month, day ->
-                    val chosen = LocalDate.of(year, month + 1, day)
+            StyledCalendarDialog(
+                initialDate = start ?: today,
+                today = today,
+                dark = dark,
+                onDismiss = { showResetDatePicker = false },
+                onDateSelected = { chosen ->
                     start = chosen
                     entries = emptyMap()
                     prefs.edit().putString("start", chosen.toString()).putString("entries", "").apply()
                     showResetDatePicker = false
-                }, today.year, today.monthValue - 1, today.dayOfMonth)
-                picker.datePicker.minDate = today.atStartOfDay(java.time.ZoneId.systemDefault()).toInstant().toEpochMilli()
-                picker.setOnCancelListener { showResetDatePicker = false }
-                picker.setOnDismissListener { showResetDatePicker = false }
-                picker.show()
-            }
+                }
+            )
         }
 
         if (showAdd) {
@@ -860,6 +900,73 @@ private fun SetupScreen(
             datePicker.minDate = today.atStartOfDay(java.time.ZoneId.systemDefault()).toInstant().toEpochMilli()
             setOnCancelListener { showDatePicker = false }
         }.show()
+    }
+}
+
+
+@Composable
+private fun StyledCalendarDialog(
+    initialDate: LocalDate,
+    today: LocalDate,
+    dark: Boolean,
+    onDismiss: () -> Unit,
+    onDateSelected: (LocalDate) -> Unit
+) {
+    var month by remember { mutableStateOf(initialDate.withDayOfMonth(1).let { if (it.isBefore(today.withDayOfMonth(1))) today.withDayOfMonth(1) else it }) }
+    val surface = if (dark) Color(0xFF151D31) else Color.White
+    val tile = if (dark) Color(0xFF202A40) else Color(0xFFF1F5F9)
+    val muted = if (dark) Color(0xFF9CAAC3) else Muted
+    val firstOffset = (month.dayOfWeek.value % 7)
+    val cells = buildList<LocalDate?> {
+        repeat(firstOffset) { add(null) }
+        repeat(month.lengthOfMonth()) { add(month.plusDays(it.toLong())) }
+    }.let { it + List((7 - it.size % 7) % 7) { null } }
+    Dialog(onDismissRequest = onDismiss) {
+        Surface(shape = RoundedCornerShape(24.dp), color = surface, border = BorderStroke(1.dp, if (dark) DarkBorder else LightBorder)) {
+            Column(Modifier.padding(16.dp)) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Icon(Icons.Default.EditCalendar, null, tint = if (dark) BlueSoft else Blue)
+                    Spacer(Modifier.width(10.dp))
+                    Text("Modify Start Date", fontSize = 18.sp, fontWeight = FontWeight.Bold)
+                    Spacer(Modifier.weight(1f))
+                    IconButton(onClick = onDismiss) { Icon(Icons.Default.Close, "Close") }
+                }
+                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
+                    IconButton(onClick = { if (month.isAfter(today.withDayOfMonth(1))) month = month.minusMonths(1) }, enabled = month.isAfter(today.withDayOfMonth(1))) {
+                        Icon(Icons.Default.ChevronLeft, "Previous month")
+                    }
+                    Text(month.month.name.lowercase().replaceFirstChar { it.uppercase() } + " " + month.year, fontSize = 19.sp, fontWeight = FontWeight.Bold)
+                    IconButton(onClick = { month = month.plusMonths(1) }) { Icon(Icons.Default.ChevronRight, "Next month") }
+                }
+                Row(Modifier.fillMaxWidth()) {
+                    listOf("Sun","Mon","Tue","Wed","Thu","Fri","Sat").forEach {
+                        Text(it, Modifier.weight(1f), color = muted, textAlign = TextAlign.Center, fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                    }
+                }
+                Spacer(Modifier.height(8.dp))
+                cells.chunked(7).forEach { week ->
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+                        week.forEach { date ->
+                            val enabled = date != null && !date.isBefore(today)
+                            val selected = date == initialDate
+                            Box(
+                                Modifier.weight(1f).aspectRatio(1f).padding(2.dp)
+                                    .clip(RoundedCornerShape(10.dp))
+                                    .background(if (selected) Color(0xFF079DF2) else if (date != null) tile else Color.Transparent)
+                                    .then(if (enabled) Modifier.clickable { onDateSelected(date!!) } else Modifier),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                if (date != null) Text(date.dayOfMonth.toString(), color = if (selected) Color.White else if (enabled) MaterialTheme.colorScheme.onSurface else muted.copy(alpha = .45f), fontWeight = if (selected) FontWeight.ExtraBold else FontWeight.Medium)
+                            }
+                        }
+                    }
+                }
+                Spacer(Modifier.height(12.dp))
+                Text("Past dates are unavailable. Choose today or a future date.", color = muted, fontSize = 12.sp)
+                Spacer(Modifier.height(8.dp))
+                TextButton(onClick = onDismiss, modifier = Modifier.align(Alignment.End)) { Text("Cancel") }
+            }
+        }
     }
 }
 
