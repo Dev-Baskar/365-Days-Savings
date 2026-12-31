@@ -6,8 +6,11 @@ import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.compose.animation.*
 import androidx.compose.animation.core.*
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
-import androidx.compose.animation.animateContentSize
+import androidx.compose.foundation.border
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -21,21 +24,34 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
-import androidx.compose.ui.platform.LocalContext
 import java.time.LocalDate
 import java.time.temporal.ChronoUnit
 
-private val Blue = Color(0xFF1769E0)
-private val Green = Color(0xFF159B69)
-private val Red = Color(0xFFD94A55)
-private val Muted = Color(0xFF77849A)
+private val Blue = Color(0xFF2563EB)
+private val BlueDeep = Color(0xFF1D4ED8)
+private val BlueSoft = Color(0xFF60A5FA)
+private val Green = Color(0xFF10B981)
+private val GreenDeep = Color(0xFF059669)
+private val Red = Color(0xFFEF4444)
+private val Gold = Color(0xFFF59E0B)
+private val Muted = Color(0xFF64748B)
+private val LightBg = Color(0xFFF8FAFC)
+private val LightSurface = Color(0xFFFFFFFF)
+private val LightBorder = Color(0xFFE2E8F0)
+private val DarkBg = Color(0xFF0B1120)
+private val DarkSurface = Color(0xFF111827)
+private val DarkBorder = Color(0xFF1F2937)
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -78,15 +94,49 @@ fun SavingsApp() {
         while (d >= 1 && (entries[d] ?: 0L) >= d.toLong()) { count++; d-- }
         count
     }
-    val progress by animateFloatAsState(completed / 365f, spring(dampingRatio = .82f), label = "progress")
+    val progress by animateFloatAsState(
+        targetValue = completed / 365f,
+        animationSpec = spring(dampingRatio = .78f, stiffness = Spring.StiffnessLow),
+        label = "progress"
+    )
+    val animatedTotal by animateIntAsState(
+        targetValue = total.coerceAtMost(Int.MAX_VALUE.toLong()).toInt(),
+        animationSpec = tween(550, easing = FastOutSlowInEasing),
+        label = "total"
+    )
 
-    MaterialTheme(colorScheme = if (dark) darkColorScheme(primary = Color(0xFF78A8FF), surface = Color(0xFF1B2638), background = Color(0xFF101827)) else lightColorScheme(primary = Blue, surface = Color.White, background = Color(0xFFF4F7FC))) {
+    val colorScheme = if (dark) {
+        darkColorScheme(
+            primary = BlueSoft,
+            surface = DarkSurface,
+            background = DarkBg,
+            onSurface = Color(0xFFF1F5F9),
+            onBackground = Color(0xFFF1F5F9)
+        )
+    } else {
+        lightColorScheme(
+            primary = Blue,
+            surface = LightSurface,
+            background = LightBg,
+            onSurface = Color(0xFF0F172A),
+            onBackground = Color(0xFF0F172A)
+        )
+    }
+    val cardBorder = if (dark) DarkBorder else LightBorder
+    val subtleText = if (dark) Color(0xFF94A3B8) else Muted
+
+    MaterialTheme(colorScheme = colorScheme) {
         if (setupStep < 3) {
             SetupScreen(
                 step = setupStep,
+                dark = dark,
                 name = nameInput,
                 onNameChange = { nameInput = it },
-                onAgree = { introSeen = true; prefs.edit().putBoolean("introSeen", true).apply(); setupStep = 1 },
+                onAgree = {
+                    introSeen = true
+                    prefs.edit().putBoolean("introSeen", true).apply()
+                    setupStep = 1
+                },
                 onNameNext = {
                     if (nameInput.isNotBlank()) {
                         name = nameInput.trim()
@@ -107,80 +157,265 @@ fun SavingsApp() {
                 containerColor = MaterialTheme.colorScheme.background,
                 topBar = {
                     TopAppBar(
-                        title = { Column {
-                            Text("365 Days Savings", fontWeight = FontWeight.Bold)
-                            Text("Welcome, $name", fontSize = 12.sp, color = Muted)
-                        } },
-                        actions = { IconButton(onClick = { dark = !dark }) { Icon(if (dark) Icons.Default.LightMode else Icons.Default.DarkMode, "Theme") } },
+                        title = {
+                            Column {
+                                Text(
+                                    "365 Days Savings",
+                                    fontWeight = FontWeight.ExtraBold,
+                                    fontSize = 20.sp,
+                                    letterSpacing = (-0.4).sp
+                                )
+                                Text(
+                                    "Welcome, $name",
+                                    fontSize = 12.sp,
+                                    color = subtleText,
+                                    fontWeight = FontWeight.Medium
+                                )
+                            }
+                        },
+                        actions = {
+                            FilledTonalIconButton(
+                                onClick = { dark = !dark },
+                                colors = IconButtonDefaults.filledTonalIconButtonColors(
+                                    containerColor = if (dark) DarkSurface else Color(0xFFEFF6FF),
+                                    contentColor = if (dark) Gold else Blue
+                                )
+                            ) {
+                                AnimatedContent(
+                                    targetState = dark,
+                                    transitionSpec = {
+                                        (scaleIn(spring(dampingRatio = 0.6f)) + fadeIn()) togetherWith
+                                            (scaleOut() + fadeOut())
+                                    },
+                                    label = "themeIcon"
+                                ) { isDark ->
+                                    Icon(
+                                        if (isDark) Icons.Default.LightMode else Icons.Default.DarkMode,
+                                        contentDescription = "Theme",
+                                        modifier = Modifier.size(20.dp)
+                                    )
+                                }
+                            }
+                            Spacer(Modifier.width(8.dp))
+                        },
                         colors = TopAppBarDefaults.topAppBarColors(containerColor = MaterialTheme.colorScheme.background)
                     )
                 }
             ) { padding ->
                 LazyColumn(
-                    Modifier.fillMaxSize().padding(padding).padding(horizontal = 16.dp),
-                    verticalArrangement = Arrangement.spacedBy(14.dp),
-                    contentPadding = PaddingValues(top = 8.dp, bottom = 28.dp)
+                    Modifier
+                        .fillMaxSize()
+                        .padding(padding)
+                        .padding(horizontal = 16.dp),
+                    verticalArrangement = Arrangement.spacedBy(16.dp),
+                    contentPadding = PaddingValues(top = 8.dp, bottom = 32.dp)
                 ) {
+                    // Hero Balance Card
                     item {
-                        Card(shape = RoundedCornerShape(24.dp), elevation = CardDefaults.cardElevation(2.dp), modifier = Modifier.animateContentSize(spring(dampingRatio = .72f))) {
+                        val heroBrush = if (dark) {
+                            Brush.linearGradient(listOf(Color(0xFF1E3A8A), Color(0xFF0F172A)))
+                        } else {
+                            Brush.linearGradient(listOf(Blue, BlueDeep))
+                        }
+                        Box(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .shadow(
+                                    elevation = 14.dp,
+                                    shape = RoundedCornerShape(28.dp),
+                                    ambientColor = Blue.copy(alpha = 0.35f),
+                                    spotColor = Blue.copy(alpha = 0.35f)
+                                )
+                                .clip(RoundedCornerShape(28.dp))
+                                .background(heroBrush)
+                                .border(1.dp, Color.White.copy(alpha = 0.14f), RoundedCornerShape(28.dp))
+                                .animateContentSize(spring(dampingRatio = .72f))
+                                .padding(22.dp)
+                        ) {
+                            Column {
+                                Row(verticalAlignment = Alignment.CenterVertically) {
+                                    Box(
+                                        Modifier
+                                            .size(8.dp)
+                                            .clip(CircleShape)
+                                            .background(Green)
+                                    )
+                                    Spacer(Modifier.width(8.dp))
+                                    Text(
+                                        "TOTAL SAVED",
+                                        color = Color.White.copy(alpha = 0.78f),
+                                        fontSize = 11.sp,
+                                        fontWeight = FontWeight.Bold,
+                                        letterSpacing = 1.4.sp
+                                    )
+                                    Spacer(Modifier.weight(1f))
+                                    IconButton(
+                                        onClick = { hidden = !hidden },
+                                        modifier = Modifier
+                                            .size(36.dp)
+                                            .clip(CircleShape)
+                                            .background(Color.White.copy(alpha = 0.14f))
+                                    ) {
+                                        Icon(
+                                            if (hidden) Icons.Default.VisibilityOff else Icons.Default.Visibility,
+                                            contentDescription = "Show or hide total",
+                                            tint = Color.White,
+                                            modifier = Modifier.size(18.dp)
+                                        )
+                                    }
+                                }
+                                Spacer(Modifier.height(6.dp))
+                                AnimatedContent(
+                                    targetState = hidden,
+                                    transitionSpec = {
+                                        (fadeIn(tween(220)) + slideInVertically { it / 3 }) togetherWith
+                                            (fadeOut(tween(180)) + slideOutVertically { -it / 3 })
+                                    },
+                                    label = "totalMask"
+                                ) { isHidden ->
+                                    Text(
+                                        if (isHidden) "₹ ••••••" else "₹ " + "%,d".format(animatedTotal),
+                                        fontSize = 36.sp,
+                                        fontWeight = FontWeight.ExtraBold,
+                                        color = Color.White,
+                                        letterSpacing = (-1).sp
+                                    )
+                                }
+                                Spacer(Modifier.height(18.dp))
+                                Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                                    Metric(
+                                        "SAVINGS BALANCE",
+                                        (if (balance >= 0) "+" else "−") + "₹ " + "%,d".format(kotlin.math.abs(balance)),
+                                        if (balance >= 0) Color(0xFF6EE7B7) else Color(0xFFFCA5A5),
+                                        Modifier.weight(1f)
+                                    )
+                                    Metric(
+                                        "CURRENT STREAK",
+                                        "🔥 $streak days",
+                                        Color(0xFFFDE68A),
+                                        Modifier.weight(1f)
+                                    )
+                                }
+                            }
+                        }
+                    }
+
+                    // Your Progress Card (Single-bar Blue → Green gradient)
+                    item {
+                        Surface(
+                            shape = RoundedCornerShape(24.dp),
+                            color = MaterialTheme.colorScheme.surface,
+                            border = BorderStroke(1.dp, cardBorder),
+                            shadowElevation = 2.dp,
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .animateContentSize(spring(dampingRatio = .72f))
+                        ) {
                             Column(Modifier.padding(20.dp)) {
                                 Row(verticalAlignment = Alignment.CenterVertically) {
-                                    Text("TOTAL SAVED", color = Muted, fontSize = 11.sp, fontWeight = FontWeight.Bold)
-                                    Spacer(Modifier.weight(1f))
-                                    IconButton(onClick = { hidden = !hidden }) { Icon(if (hidden) Icons.Default.VisibilityOff else Icons.Default.Visibility, "Show or hide total") }
-                                }
-                                Text(if (hidden) "₹ ••••••" else "₹ " + "%,d".format(total), fontSize = 32.sp, fontWeight = FontWeight.ExtraBold)
-                                Spacer(Modifier.height(16.dp))
-                                Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                                    Metric("SAVINGS BALANCE", (if (balance >= 0) "+" else "−") + "₹ " + "%,d".format(kotlin.math.abs(balance)), if (balance >= 0) Green else Red, Modifier.weight(1f))
-                                    Metric("CURRENT STREAK", "🔥 $streak days", Blue, Modifier.weight(1f))
-                                }
-                            }
-                        }
-                    }
-                    item {
-                        Card(shape = RoundedCornerShape(20.dp), modifier = Modifier.animateContentSize(spring(dampingRatio = .72f))) {
-                            Column(Modifier.padding(18.dp)) {
-                                Row {
                                     Text("Your progress", fontWeight = FontWeight.Bold, fontSize = 17.sp)
                                     Spacer(Modifier.weight(1f))
-                                    val animatedPercent by animateIntAsState(completed * 100 / 365, tween(700, easing = FastOutSlowInEasing), label = "percent")
-                                    Text("$animatedPercent%", color = Blue, fontWeight = FontWeight.Bold)
+                                    val animatedPercent by animateIntAsState(
+                                        completed * 100 / 365,
+                                        tween(700, easing = FastOutSlowInEasing),
+                                        label = "percent"
+                                    )
+                                    Box(
+                                        Modifier
+                                            .clip(RoundedCornerShape(10.dp))
+                                            .background(Blue.copy(alpha = 0.10f))
+                                            .padding(horizontal = 10.dp, vertical = 4.dp)
+                                    ) {
+                                        Text(
+                                            "$animatedPercent%",
+                                            color = if (dark) BlueSoft else Blue,
+                                            fontWeight = FontWeight.ExtraBold,
+                                            fontSize = 13.sp
+                                        )
+                                    }
                                 }
-                                Spacer(Modifier.height(10.dp))
-                                LinearProgressIndicator(progress = { progress }, modifier = Modifier.fillMaxWidth().height(9.dp).clip(RoundedCornerShape(10.dp)), trackColor = Blue.copy(alpha = .10f))
-                                Spacer(Modifier.height(12.dp))
+                                Spacer(Modifier.height(14.dp))
+                                Box(
+                                    Modifier
+                                        .fillMaxWidth()
+                                        .height(11.dp)
+                                        .clip(RoundedCornerShape(99.dp))
+                                        .background(if (dark) Color(0xFF1E293B) else Color(0xFFE2E8F0))
+                                ) {
+                                    Box(
+                                        Modifier
+                                            .fillMaxWidth(progress.coerceIn(0f, 1f))
+                                            .fillMaxHeight()
+                                            .clip(RoundedCornerShape(99.dp))
+                                            .background(Brush.horizontalGradient(listOf(Blue, Green)))
+                                    )
+                                }
+                                Spacer(Modifier.height(16.dp))
                                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                                    Stat("Completed", completed, Green); Stat("Partial", partial, Blue); Stat("Missed", missed, Red); Stat("Remaining", 365 - completed, Muted)
+                                    Stat("Completed", completed, Green, dark)
+                                    Stat("Partial", partial, if (dark) BlueSoft else Blue, dark)
+                                    Stat("Missed", missed, Red, dark)
+                                    Stat("Remaining", 365 - completed, subtleText, dark)
                                 }
                             }
                         }
                     }
+
+                    // Daily Challenge Header
                     item {
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            Text("Daily challenge", fontSize = 19.sp, fontWeight = FontWeight.Bold)
+                        Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(top = 4.dp)) {
+                            Text("Daily challenge", fontSize = 19.sp, fontWeight = FontWeight.ExtraBold)
                             Spacer(Modifier.weight(1f))
-                            IconButton(onClick = { showHistory = true }) { Icon(Icons.Default.History, "Savings history", tint = Blue) }
+                            FilledTonalButton(
+                                onClick = { showHistory = true },
+                                shape = RoundedCornerShape(12.dp),
+                                contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp),
+                                colors = ButtonDefaults.filledTonalButtonColors(
+                                    containerColor = Blue.copy(alpha = 0.10f),
+                                    contentColor = if (dark) BlueSoft else Blue
+                                )
+                            ) {
+                                Icon(Icons.Default.History, "Savings history", modifier = Modifier.size(16.dp))
+                                Spacer(Modifier.width(6.dp))
+                                Text("History", fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                            }
                         }
                     }
+
+                    // Day Card
                     item {
                         if (elapsed < 1) {
-                            InfoCard("Your challenge starts on ${start}. Get ready for Day 1!")
+                            InfoCard("Your challenge starts on ${start}. Get ready for Day 1!", cardBorder, subtleText)
                         } else if (elapsed > 365) {
-                            InfoCard("Your 365-day savings challenge is complete. Well done, $name!")
+                            InfoCard("Your 365-day savings challenge is complete. Well done, $name!", cardBorder, subtleText)
                         } else {
                             val saved = entries[currentDay] ?: 0L
-                            DayCard(currentDay, saved, today = true, onSave = {
-                                if (saved < currentDay) {
-                                    val newValue = currentDay.toLong()
-                                    entries = entries + (currentDay to newValue); save(prefs, entries)
-                                    successAmount = newValue - saved; showSuccess = true
-                                }
-                            }, onAdd = { amountInput = ""; showAdd = true })
+                            DayCard(
+                                day = currentDay,
+                                saved = saved,
+                                today = true,
+                                dark = dark,
+                                borderColor = cardBorder,
+                                onSave = {
+                                    if (saved < currentDay) {
+                                        val newValue = currentDay.toLong()
+                                        entries = entries + (currentDay to newValue); save(prefs, entries)
+                                        successAmount = newValue - saved; showSuccess = true
+                                    }
+                                },
+                                onAdd = { amountInput = ""; showAdd = true }
+                            )
                         }
                     }
+
                     item {
-                        Text("Only today’s challenge is shown here. Open History to review previous days.", color = Muted, fontSize = 12.sp)
+                        Text(
+                            "Only today’s challenge is shown here. Open History to review previous days.",
+                            color = subtleText,
+                            fontSize = 12.sp,
+                            textAlign = TextAlign.Center,
+                            modifier = Modifier.fillMaxWidth()
+                        )
                     }
                 }
             }
@@ -189,21 +424,35 @@ fun SavingsApp() {
         if (showAdd) {
             AlertDialog(
                 onDismissRequest = { showAdd = false },
+                shape = RoundedCornerShape(24.dp),
                 title = { Text("Add savings — Day $currentDay", fontWeight = FontWeight.Bold) },
-                text = { Column {
-                    Text("Enter any amount. It will be added to the amount already saved today.", color = Muted)
-                    Spacer(Modifier.height(8.dp))
-                    OutlinedTextField(amountInput, { amountInput = it.filter(Char::isDigit) }, label = { Text("Amount to add (₹)") }, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number), singleLine = true)
-                } },
+                text = {
+                    Column {
+                        Text("Enter any amount. It will be added to the amount already saved today.", color = subtleText, fontSize = 13.sp)
+                        Spacer(Modifier.height(12.dp))
+                        OutlinedTextField(
+                            amountInput,
+                            { amountInput = it.filter(Char::isDigit) },
+                            label = { Text("Amount to add (₹)") },
+                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                            singleLine = true,
+                            shape = RoundedCornerShape(14.dp),
+                            modifier = Modifier.fillMaxWidth()
+                        )
+                    }
+                },
                 confirmButton = {
-                    TextButton(onClick = {
-                        val value = amountInput.toLongOrNull()
-                        val already = entries[currentDay] ?: 0L
-                        if (value != null && value > 0) {
-                            entries = entries + (currentDay to (already + value)); save(prefs, entries)
-                            successAmount = value; showSuccess = true; showAdd = false
+                    Button(
+                        shape = RoundedCornerShape(12.dp),
+                        onClick = {
+                            val value = amountInput.toLongOrNull()
+                            val already = entries[currentDay] ?: 0L
+                            if (value != null && value > 0) {
+                                entries = entries + (currentDay to (already + value)); save(prefs, entries)
+                                successAmount = value; showSuccess = true; showAdd = false
+                            }
                         }
-                    }) { Text("Add amount") }
+                    ) { Text("Add amount", fontWeight = FontWeight.Bold) }
                 },
                 dismissButton = { TextButton(onClick = { showAdd = false }) { Text("Cancel") } }
             )
@@ -212,6 +461,7 @@ fun SavingsApp() {
         if (showHistory) {
             AlertDialog(
                 onDismissRequest = { showHistory = false },
+                shape = RoundedCornerShape(24.dp),
                 title = { Text("Savings history", fontWeight = FontWeight.Bold) },
                 text = {
                     LazyColumn(Modifier.heightIn(max = 440.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -219,20 +469,35 @@ fun SavingsApp() {
                             val saved = entries[day] ?: 0L
                             val done = saved >= day.toLong()
                             val color = if (done) Green else Red
-                            Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(color.copy(alpha = .08f)).padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
+                            Row(
+                                Modifier
+                                    .fillMaxWidth()
+                                    .clip(RoundedCornerShape(14.dp))
+                                    .background(color.copy(alpha = .08f))
+                                    .border(1.dp, color.copy(alpha = .18f), RoundedCornerShape(14.dp))
+                                    .padding(12.dp),
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
                                 Icon(if (done) Icons.Default.CheckCircle else Icons.Default.Cancel, null, tint = color)
                                 Spacer(Modifier.width(10.dp))
                                 Column(Modifier.weight(1f)) {
                                     Text("Day $day", fontWeight = FontWeight.Bold)
-                                    Text("Target ₹$day · Saved ₹$saved", color = Muted, fontSize = 12.sp)
+                                    Text("Target ₹$day · Saved ₹$saved", color = subtleText, fontSize = 12.sp)
                                 }
-                                Text(if (done) "Complete" else "Missed", color = color, fontWeight = FontWeight.Bold, fontSize = 12.sp)
+                                Box(
+                                    Modifier
+                                        .clip(RoundedCornerShape(8.dp))
+                                        .background(color.copy(alpha = .14f))
+                                        .padding(horizontal = 8.dp, vertical = 4.dp)
+                                ) {
+                                    Text(if (done) "Complete" else "Missed", color = color, fontWeight = FontWeight.Bold, fontSize = 11.sp)
+                                }
                             }
                         }
-                        if (closedThrough == 0) item { Text("No previous days yet.", color = Muted) }
+                        if (closedThrough == 0) item { Text("No previous days yet.", color = subtleText) }
                     }
                 },
-                confirmButton = { TextButton(onClick = { showHistory = false }) { Text("Close") } }
+                confirmButton = { TextButton(onClick = { showHistory = false }) { Text("Close", fontWeight = FontWeight.Bold) } }
             )
         }
 
@@ -245,6 +510,7 @@ fun SavingsApp() {
 @Composable
 private fun SetupScreen(
     step: Int,
+    dark: Boolean,
     name: String,
     onNameChange: (String) -> Unit,
     onAgree: () -> Unit,
@@ -254,56 +520,284 @@ private fun SetupScreen(
     val ctx = LocalContext.current
     var showDatePicker by remember(step) { mutableStateOf(false) }
     val today = LocalDate.now()
-    val pigScale by animateFloatAsState(if (step == 0) 1.08f else 1f, spring(dampingRatio = .45f), label = "piggy")
-    Box(Modifier.fillMaxSize().background(Color(0xFFF4F7FC)).padding(24.dp), contentAlignment = Alignment.Center) {
-        AnimatedContent(step, transitionSpec = { fadeIn(tween(350)) togetherWith fadeOut(tween(180)) }, label = "setup") { page ->
-            Card(shape = RoundedCornerShape(28.dp), elevation = CardDefaults.cardElevation(5.dp), modifier = Modifier.fillMaxWidth()) {
-                Column(Modifier.padding(24.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-                    Text("365 DAYS SAVINGS", color = Blue, fontWeight = FontWeight.ExtraBold, letterSpacing = 2.sp, fontSize = 12.sp)
-                    Spacer(Modifier.height(18.dp))
-                    Text(if (page == 0) "🐷" else if (page == 1) "👋" else "📅", fontSize = 76.sp)
-                    Spacer(Modifier.height(12.dp))
-                    when (page) {
-                        0 -> {
-                            Text("A little reminder before you begin", fontSize = 20.sp, fontWeight = FontWeight.Bold)
-                            Spacer(Modifier.height(14.dp))
-                            Text(
-                                "The savings you enter here are based on your honesty and trust in yourself. I can’t verify the money you save in real life, so please make genuine entries instead of fake ones. This challenge is for you, and honest tracking will help you build a real saving habit.\n\nPlease buy a money box and keep your savings in it. Every small amount counts!",
-                                fontSize = 14.sp, lineHeight = 22.sp, color = Color(0xFF536174)
+
+    // Continuous subtle floating/waving animations
+    val infinite = rememberInfiniteTransition(label = "setup-infinite")
+    val iconFloat by infinite.animateFloat(
+        initialValue = -7f, targetValue = 7f,
+        animationSpec = infiniteRepeatable(tween(1500, easing = FastOutSlowInEasing), RepeatMode.Reverse),
+        label = "icon-float"
+    )
+    val waveRotation by infinite.animateFloat(
+        initialValue = -14f, targetValue = 14f,
+        animationSpec = infiniteRepeatable(tween(750, easing = FastOutSlowInEasing), RepeatMode.Reverse),
+        label = "wave-rot"
+    )
+    val glowAlpha by infinite.animateFloat(
+        initialValue = 0.08f, targetValue = 0.22f,
+        animationSpec = infiniteRepeatable(tween(1600, easing = FastOutSlowInEasing), RepeatMode.Reverse),
+        label = "glow-alpha"
+    )
+
+    // Button press scale feedback
+    val btnInteraction = remember { MutableInteractionSource() }
+    val btnPressed by btnInteraction.collectIsPressedAsState()
+    val btnScale by animateFloatAsState(
+        targetValue = if (btnPressed) 0.96f else 1f,
+        animationSpec = spring(dampingRatio = 0.55f),
+        label = "btn-scale"
+    )
+
+    Box(
+        Modifier
+            .fillMaxSize()
+            .background(
+                if (dark) Brush.verticalGradient(listOf(DarkBg, Color(0xFF0F172A)))
+                else Brush.verticalGradient(listOf(Color(0xFFDBEAFE), Color(0xFFEFF6FF), LightBg))
+            )
+            .padding(24.dp),
+        contentAlignment = Alignment.Center
+    ) {
+        AnimatedContent(
+            targetState = step,
+            transitionSpec = {
+                (slideInHorizontally(tween(380, easing = FastOutSlowInEasing)) { it / 2 } + fadeIn(tween(340))) togetherWith
+                    (slideOutHorizontally(tween(240)) { -it / 3 } + fadeOut(tween(180)))
+            },
+            label = "setup-transition"
+        ) { page ->
+            var entered by remember(page) { mutableStateOf(false) }
+            LaunchedEffect(page) { entered = true }
+
+            Surface(
+                shape = RoundedCornerShape(30.dp),
+                color = MaterialTheme.colorScheme.surface,
+                border = BorderStroke(1.dp, if (dark) DarkBorder else LightBorder),
+                shadowElevation = 10.dp,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .animateContentSize(spring(dampingRatio = 0.72f))
+            ) {
+                Column(
+                    Modifier.padding(26.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally
+                ) {
+                    // Animated Step Indicator Dots
+                    Row(
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        repeat(3) { index ->
+                            val isActive = index == page
+                            val width by animateDpAsState(
+                                targetValue = if (isActive) 24.dp else 8.dp,
+                                animationSpec = spring(dampingRatio = 0.65f),
+                                label = "dot-w-$index"
                             )
-                            Spacer(Modifier.height(24.dp))
-                            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
-                                Button(onClick = onAgree, shape = RoundedCornerShape(14.dp)) { Text("I Agree") }
+                            val dotColor by animateColorAsState(
+                                targetValue = if (index <= page) Blue else if (dark) Color(0xFF334155) else Color(0xFFCBD5E1),
+                                label = "dot-c-$index"
+                            )
+                            Box(
+                                Modifier
+                                    .height(8.dp)
+                                    .width(width)
+                                    .clip(CircleShape)
+                                    .background(dotColor)
+                            )
+                        }
+                    }
+
+                    Spacer(Modifier.height(16.dp))
+
+                    Box(
+                        Modifier
+                            .clip(RoundedCornerShape(99.dp))
+                            .background(Blue.copy(alpha = 0.10f))
+                            .padding(horizontal = 14.dp, vertical = 6.dp)
+                    ) {
+                        Text(
+                            "365 DAYS SAVINGS",
+                            color = Blue,
+                            fontWeight = FontWeight.ExtraBold,
+                            letterSpacing = 1.6.sp,
+                            fontSize = 11.sp
+                        )
+                    }
+
+                    Spacer(Modifier.height(22.dp))
+
+                    // Animated Emoji Icon with pulsing halo
+                    AnimatedVisibility(
+                        visible = entered,
+                        enter = scaleIn(spring(dampingRatio = 0.42f, stiffness = 280f)) + fadeIn(tween(300))
+                    ) {
+                        Box(
+                            modifier = Modifier
+                                .size(112.dp)
+                                .clip(CircleShape)
+                                .background((if (page == 2) Red else Blue).copy(alpha = glowAlpha)),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Text(
+                                text = when (page) {
+                                    0 -> "🐷"
+                                    1 -> "👋"
+                                    else -> "📅"
+                                },
+                                fontSize = 62.sp,
+                                modifier = Modifier.graphicsLayer {
+                                    translationY = if (page == 1) 0f else iconFloat
+                                    rotationZ = if (page == 1) waveRotation else 0f
+                                }
+                            )
+                        }
+                    }
+
+                    Spacer(Modifier.height(18.dp))
+
+                    // Staggered Content Entrance
+                    AnimatedVisibility(
+                        visible = entered,
+                        enter = slideInVertically(
+                            initialOffsetY = { 48 },
+                            animationSpec = tween(420, delayMillis = 120, easing = FastOutSlowInEasing)
+                        ) + fadeIn(tween(380, delayMillis = 120))
+                    ) {
+                        Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                            when (page) {
+                                0 -> {
+                                    Text(
+                                        "A little reminder before you begin",
+                                        fontSize = 20.sp,
+                                        fontWeight = FontWeight.ExtraBold,
+                                        textAlign = TextAlign.Center
+                                    )
+                                    Spacer(Modifier.height(12.dp))
+                                    Text(
+                                        "The savings you enter here are based on your honesty and trust in yourself. I can’t verify the money you save in real life, so please make genuine entries instead of fake ones. This challenge is for you, and honest tracking will help you build a real saving habit.\n\nPlease buy a money box and keep your savings in it. Every small amount counts!",
+                                        fontSize = 14.sp,
+                                        lineHeight = 22.sp,
+                                        color = if (dark) Color(0xFF94A3B8) else Muted,
+                                        textAlign = TextAlign.Center
+                                    )
+                                    Spacer(Modifier.height(24.dp))
+                                    Button(
+                                        onClick = onAgree,
+                                        interactionSource = btnInteraction,
+                                        shape = RoundedCornerShape(14.dp),
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .height(50.dp)
+                                            .graphicsLayer { scaleX = btnScale; scaleY = btnScale }
+                                    ) {
+                                        Text("I Agree", fontWeight = FontWeight.Bold)
+                                    }
+                                }
+
+                                1 -> {
+                                    Text(
+                                        "What should we call you?",
+                                        fontSize = 20.sp,
+                                        fontWeight = FontWeight.ExtraBold
+                                    )
+                                    Spacer(Modifier.height(8.dp))
+                                    Text(
+                                        "Your name will appear on your savings dashboard.",
+                                        color = if (dark) Color(0xFF94A3B8) else Muted,
+                                        fontSize = 13.sp,
+                                        textAlign = TextAlign.Center
+                                    )
+                                    Spacer(Modifier.height(20.dp))
+                                    OutlinedTextField(
+                                        value = name,
+                                        onValueChange = onNameChange,
+                                        modifier = Modifier.fillMaxWidth(),
+                                        label = { Text("Enter your name") },
+                                        singleLine = true,
+                                        shape = RoundedCornerShape(14.dp),
+                                        leadingIcon = { Icon(Icons.Default.Person, null, tint = Blue) }
+                                    )
+                                    Spacer(Modifier.height(20.dp))
+                                    Button(
+                                        onClick = onNameNext,
+                                        enabled = name.isNotBlank(),
+                                        interactionSource = btnInteraction,
+                                        shape = RoundedCornerShape(14.dp),
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .height(50.dp)
+                                            .graphicsLayer { scaleX = btnScale; scaleY = btnScale }
+                                    ) {
+                                        Text("Continue", fontWeight = FontWeight.Bold)
+                                        Spacer(Modifier.width(6.dp))
+                                        Icon(Icons.Default.ArrowForward, null, modifier = Modifier.size(18.dp))
+                                    }
+                                }
+
+                                else -> {
+                                    Text(
+                                        "Choose your start date",
+                                        fontSize = 20.sp,
+                                        fontWeight = FontWeight.ExtraBold
+                                    )
+                                    Spacer(Modifier.height(10.dp))
+                                    Text(
+                                        "The selected date will be Day 1 of your 365-day challenge.",
+                                        color = if (dark) Color(0xFF94A3B8) else Muted,
+                                        fontSize = 13.sp,
+                                        lineHeight = 20.sp,
+                                        textAlign = TextAlign.Center
+                                    )
+                                    Spacer(Modifier.height(14.dp))
+                                    Box(
+                                        Modifier
+                                            .fillMaxWidth()
+                                            .clip(RoundedCornerShape(14.dp))
+                                            .background(Red.copy(alpha = 0.08f))
+                                            .border(1.dp, Red.copy(alpha = 0.25f), RoundedCornerShape(14.dp))
+                                            .padding(12.dp)
+                                    ) {
+                                        Text(
+                                            "Important: You can choose your start date only once. After confirming it, the date cannot be changed. Changing or resetting the start date would erase all your savings entries and restart the challenge from Day 1.",
+                                            color = Red,
+                                            fontSize = 12.sp,
+                                            lineHeight = 19.sp,
+                                            fontWeight = FontWeight.Medium
+                                        )
+                                    }
+                                    Spacer(Modifier.height(22.dp))
+                                    Button(
+                                        onClick = { showDatePicker = true },
+                                        interactionSource = btnInteraction,
+                                        shape = RoundedCornerShape(14.dp),
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .height(50.dp)
+                                            .graphicsLayer { scaleX = btnScale; scaleY = btnScale }
+                                    ) {
+                                        Icon(Icons.Default.CalendarMonth, null)
+                                        Spacer(Modifier.width(8.dp))
+                                        Text("Select start date", fontWeight = FontWeight.Bold)
+                                    }
+                                }
                             }
-                        }
-                        1 -> {
-                            Text("What should we call you?", fontSize = 20.sp, fontWeight = FontWeight.Bold)
-                            Spacer(Modifier.height(10.dp))
-                            Text("Your name will appear on your savings dashboard.", color = Muted, fontSize = 13.sp)
-                            Spacer(Modifier.height(18.dp))
-                            OutlinedTextField(name, onNameChange, modifier = Modifier.fillMaxWidth(), label = { Text("Enter your name") }, singleLine = true)
-                            Spacer(Modifier.height(18.dp))
-                            Button(onClick = onNameNext, enabled = name.isNotBlank(), modifier = Modifier.fillMaxWidth()) { Text("Continue") }
-                        }
-                        else -> {
-                            Text("Choose your start date", fontSize = 20.sp, fontWeight = FontWeight.Bold)
-                            Spacer(Modifier.height(12.dp))
-                            Text("The selected date will be Day 1 of your 365-day challenge.", color = Muted, fontSize = 13.sp, lineHeight = 20.sp)
-                            Spacer(Modifier.height(16.dp))
-                            Text("Important: You can choose your start date only once. After confirming it, the date cannot be changed. Changing or resetting the start date would erase all your savings entries and restart the challenge from Day 1.", color = Red, fontSize = 13.sp, lineHeight = 20.sp, fontWeight = FontWeight.Medium)
-                            Spacer(Modifier.height(22.dp))
-                            Button(onClick = { showDatePicker = true }, modifier = Modifier.fillMaxWidth()) { Icon(Icons.Default.CalendarMonth, null); Spacer(Modifier.width(8.dp)); Text("Select start date") }
                         }
                     }
                 }
             }
         }
     }
+
     if (showDatePicker) {
-        DatePickerDialog(ctx, { _, year, month, day ->
-            onDate(LocalDate.of(year, month + 1, day))
-            showDatePicker = false
-        }, today.year, today.monthValue - 1, today.dayOfMonth).apply {
+        DatePickerDialog(
+            ctx,
+            { _, year, month, day ->
+                onDate(LocalDate.of(year, month + 1, day))
+                showDatePicker = false
+            },
+            today.year, today.monthValue - 1, today.dayOfMonth
+        ).apply {
             datePicker.maxDate = Long.MAX_VALUE
             setOnCancelListener { showDatePicker = false }
         }.show()
@@ -326,12 +820,24 @@ private fun SavingsSuccessDialog(amount: Long, onClose: () -> Unit) {
     )
     LaunchedEffect(Unit) { visible = true }
     Dialog(onDismissRequest = onClose) {
-        Card(shape = RoundedCornerShape(26.dp)) {
-            Column(Modifier.padding(24.dp).fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
+        Surface(shape = RoundedCornerShape(28.dp), color = MaterialTheme.colorScheme.surface, shadowElevation = 12.dp) {
+            Column(Modifier.padding(26.dp).fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
                 AnimatedVisibility(visible, enter = scaleIn(spring(dampingRatio = .38f, stiffness = 320f)) + fadeIn(tween(350))) {
-                    Text("🐷", modifier = Modifier.graphicsLayer { translationY = bob; scaleX = 1f + bob / 100f; scaleY = 1f + bob / 100f }, fontSize = 82.sp)
+                    Box(
+                        Modifier
+                            .size(110.dp)
+                            .clip(CircleShape)
+                            .background(Green.copy(alpha = 0.12f)),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Text(
+                            "🐷",
+                            modifier = Modifier.graphicsLayer { translationY = bob; scaleX = 1f + bob / 100f; scaleY = 1f + bob / 100f },
+                            fontSize = 68.sp
+                        )
+                    }
                 }
-                Spacer(Modifier.height(8.dp))
+                Spacer(Modifier.height(10.dp))
                 AnimatedVisibility(visible, enter = slideInVertically(initialOffsetY = { -100 }, animationSpec = spring(dampingRatio = .55f)) + fadeIn(tween(500))) {
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         Text("🪙", modifier = Modifier.graphicsLayer { rotationZ = -coinTurn; translationY = bob }, fontSize = 28.sp)
@@ -342,12 +848,17 @@ private fun SavingsSuccessDialog(amount: Long, onClose: () -> Unit) {
                 Spacer(Modifier.height(12.dp))
                 AnimatedVisibility(visible, enter = slideInVertically(initialOffsetY = { 35 }) + fadeIn(tween(650))) {
                     Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                        Text("Nice saving!", fontSize = 22.sp, fontWeight = FontWeight.Bold, color = Green)
+                        Text("Nice saving!", fontSize = 22.sp, fontWeight = FontWeight.ExtraBold, color = GreenDeep)
                         Text("₹%,d added to your money box".format(amount), color = Muted, fontSize = 14.sp)
                     }
                 }
                 Spacer(Modifier.height(20.dp))
-                Button(onClick = onClose, modifier = Modifier.fillMaxWidth()) { Text("Done") }
+                Button(
+                    onClick = onClose,
+                    shape = RoundedCornerShape(14.dp),
+                    colors = ButtonDefaults.buttonColors(containerColor = Green),
+                    modifier = Modifier.fillMaxWidth().height(48.dp)
+                ) { Text("Done", fontWeight = FontWeight.Bold) }
             }
         }
     }
@@ -355,44 +866,160 @@ private fun SavingsSuccessDialog(amount: Long, onClose: () -> Unit) {
 
 @Composable
 private fun Metric(label: String, value: String, color: Color, modifier: Modifier) {
-    Column(modifier.clip(RoundedCornerShape(16.dp)).background(color.copy(alpha = .09f)).padding(12.dp)) {
-        Text(label, fontSize = 9.sp, color = Muted, fontWeight = FontWeight.Bold)
-        Spacer(Modifier.height(6.dp)); Text(value, fontWeight = FontWeight.Bold, color = color, fontSize = 18.sp)
+    Column(
+        modifier
+            .clip(RoundedCornerShape(16.dp))
+            .background(Color.White.copy(alpha = .12f))
+            .padding(horizontal = 12.dp, vertical = 10.dp)
+    ) {
+        Text(label, fontSize = 9.sp, color = Color.White.copy(alpha = .74f), fontWeight = FontWeight.Bold, letterSpacing = 0.8.sp)
+        Spacer(Modifier.height(4.dp))
+        Text(value, fontWeight = FontWeight.ExtraBold, color = color, fontSize = 16.sp)
     }
 }
-@Composable private fun Stat(label: String, value: Int, color: Color) {
-    Column { Text(value.toString(), fontWeight = FontWeight.Bold, color = color, fontSize = 17.sp); Text(label, fontSize = 10.sp, color = Muted) }
-}
-@Composable private fun InfoCard(message: String) {
-    Card(shape = RoundedCornerShape(18.dp)) { Text(message, Modifier.padding(18.dp), color = Muted) }
-}
+
 @Composable
-private fun DayCard(day: Int, saved: Long, today: Boolean, onSave: () -> Unit, onAdd: () -> Unit) {
+private fun Stat(label: String, value: Int, color: Color, dark: Boolean) {
+    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+        Box(
+            Modifier
+                .clip(RoundedCornerShape(10.dp))
+                .background(color.copy(alpha = if (dark) .16f else .10f))
+                .padding(horizontal = 12.dp, vertical = 5.dp)
+        ) {
+            Text(value.toString(), fontWeight = FontWeight.ExtraBold, color = color, fontSize = 15.sp)
+        }
+        Spacer(Modifier.height(5.dp))
+        Text(label, fontSize = 10.sp, color = if (dark) Color(0xFF94A3B8) else Muted, fontWeight = FontWeight.Medium)
+    }
+}
+
+@Composable
+private fun InfoCard(message: String, borderColor: Color, subtleText: Color) {
+    Surface(
+        shape = RoundedCornerShape(22.dp),
+        color = MaterialTheme.colorScheme.surface,
+        border = BorderStroke(1.dp, borderColor),
+        modifier = Modifier.fillMaxWidth()
+    ) {
+        Text(message, Modifier.padding(20.dp), color = subtleText, fontSize = 14.sp, lineHeight = 20.sp)
+    }
+}
+
+@Composable
+private fun DayCard(
+    day: Int,
+    saved: Long,
+    today: Boolean,
+    dark: Boolean,
+    borderColor: Color,
+    onSave: () -> Unit,
+    onAdd: () -> Unit
+) {
     val done = saved >= day.toLong()
     val partial = saved > 0L && !done
-    val accent = if (done) Green else if (partial) Blue else Blue
-    Card(shape = RoundedCornerShape(20.dp), border = androidx.compose.foundation.BorderStroke(1.5.dp, Blue.copy(alpha = .35f)), modifier = Modifier.animateContentSize(spring(dampingRatio = .68f))) {
-        Column(Modifier.padding(16.dp)) {
+    val accent = if (done) Green else if (dark) BlueSoft else Blue
+    val dayProgress by animateFloatAsState(
+        targetValue = (saved.toFloat() / day).coerceIn(0f, 1f),
+        animationSpec = spring(dampingRatio = .78f),
+        label = "day-progress"
+    )
+    val saveInteraction = remember { MutableInteractionSource() }
+    val savePressed by saveInteraction.collectIsPressedAsState()
+    val saveScale by animateFloatAsState(
+        targetValue = if (savePressed) 0.96f else 1f,
+        animationSpec = spring(dampingRatio = .55f),
+        label = "save-scale"
+    )
+
+    Surface(
+        shape = RoundedCornerShape(24.dp),
+        color = MaterialTheme.colorScheme.surface,
+        border = BorderStroke(1.5.dp, accent.copy(alpha = if (done) .42f else .30f)),
+        shadowElevation = 3.dp,
+        modifier = Modifier
+            .fillMaxWidth()
+            .animateContentSize(spring(dampingRatio = .68f))
+    ) {
+        Column(Modifier.padding(18.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Box(Modifier.size(46.dp).clip(RoundedCornerShape(14.dp)).background(accent.copy(alpha = .12f)), contentAlignment = Alignment.Center) {
-                    AnimatedContent(done, transitionSpec = { (scaleIn(spring(dampingRatio = .4f)) + fadeIn()) togetherWith (scaleOut(tween(120)) + fadeOut()) }, label = "day-status") { if (it) Icon(Icons.Default.CheckCircle, null, tint = Green, modifier = Modifier.size(28.dp)) else Text(day.toString(), fontWeight = FontWeight.Bold, color = Blue, fontSize = 20.sp) }
+                Box(
+                    Modifier
+                        .size(48.dp)
+                        .clip(RoundedCornerShape(14.dp))
+                        .background(accent.copy(alpha = .12f)),
+                    contentAlignment = Alignment.Center
+                ) {
+                    AnimatedContent(
+                        done,
+                        transitionSpec = { (scaleIn(spring(dampingRatio = .4f)) + fadeIn()) togetherWith (scaleOut(tween(120)) + fadeOut()) },
+                        label = "day-status"
+                    ) {
+                        if (it) Icon(Icons.Default.CheckCircle, null, tint = Green, modifier = Modifier.size(28.dp))
+                        else Text(day.toString(), fontWeight = FontWeight.ExtraBold, color = accent, fontSize = 20.sp)
+                    }
                 }
                 Spacer(Modifier.width(12.dp))
-                Column(Modifier.weight(1f)) { Text("Today · Day $day", fontWeight = FontWeight.Bold, fontSize = 17.sp); Text("Your daily target", color = Muted, fontSize = 12.sp) }
-                Column(horizontalAlignment = Alignment.End) { Text("₹$day", fontSize = 20.sp, fontWeight = FontWeight.ExtraBold); Text(if (done) "Completed" else if (partial) "In progress" else "Target", color = accent, fontSize = 11.sp, fontWeight = FontWeight.Bold) }
+                Column(Modifier.weight(1f)) {
+                    Text(if (today) "Today · Day $day" else "Day $day", fontWeight = FontWeight.Bold, fontSize = 17.sp)
+                    Text("Your daily target", color = if (dark) Color(0xFF94A3B8) else Muted, fontSize = 12.sp)
+                }
+                Column(horizontalAlignment = Alignment.End) {
+                    Text("₹$day", fontSize = 20.sp, fontWeight = FontWeight.ExtraBold)
+                    Text(
+                        if (done) "Completed" else if (partial) "In progress" else "Target",
+                        color = accent, fontSize = 11.sp, fontWeight = FontWeight.Bold
+                    )
+                }
             }
             if (saved > 0) {
                 Spacer(Modifier.height(14.dp))
-                Text("Saved ₹$saved of ₹$day", fontWeight = FontWeight.SemiBold, color = accent)
-                LinearProgressIndicator(progress = { (saved.toFloat() / day).coerceIn(0f, 1f) }, modifier = Modifier.fillMaxWidth().padding(top = 8.dp).height(7.dp).clip(CircleShape), color = accent)
+                Text("Saved ₹$saved of ₹$day", fontWeight = FontWeight.SemiBold, color = accent, fontSize = 13.sp)
+                Spacer(Modifier.height(8.dp))
+                Box(
+                    Modifier
+                        .fillMaxWidth()
+                        .height(8.dp)
+                        .clip(CircleShape)
+                        .background(accent.copy(alpha = .14f))
+                ) {
+                    Box(
+                        Modifier
+                            .fillMaxWidth(dayProgress)
+                            .fillMaxHeight()
+                            .clip(CircleShape)
+                            .background(if (done) Brush.horizontalGradient(listOf(Green, GreenDeep)) else Brush.horizontalGradient(listOf(Blue, BlueSoft)))
+                    )
+                }
             }
             Spacer(Modifier.height(16.dp))
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                Button(onClick = onSave, enabled = !done, modifier = Modifier.weight(1f), shape = RoundedCornerShape(12.dp), contentPadding = PaddingValues(vertical = 11.dp)) { Text(if (done) "Target reached" else "Save ₹$day", fontSize = 12.sp) }
-                OutlinedButton(onClick = onAdd, modifier = Modifier.weight(1f), shape = RoundedCornerShape(12.dp), contentPadding = PaddingValues(vertical = 11.dp)) { Text(if (saved == 0L) "Add amount" else "Add more", fontSize = 12.sp) }
+                Button(
+                    onClick = onSave,
+                    enabled = !done,
+                    interactionSource = saveInteraction,
+                    modifier = Modifier
+                        .weight(1f)
+                        .height(46.dp)
+                        .graphicsLayer { scaleX = saveScale; scaleY = saveScale },
+                    shape = RoundedCornerShape(12.dp),
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = if (done) Green else Blue,
+                        disabledContainerColor = Green.copy(alpha = .16f),
+                        disabledContentColor = Green
+                    ),
+                    contentPadding = PaddingValues(vertical = 11.dp)
+                ) { Text(if (done) "Target reached" else "Save ₹$day", fontSize = 12.sp, fontWeight = FontWeight.Bold) }
+                OutlinedButton(
+                    onClick = onAdd,
+                    modifier = Modifier.weight(1f).height(46.dp),
+                    shape = RoundedCornerShape(12.dp),
+                    border = BorderStroke(1.dp, borderColor),
+                    contentPadding = PaddingValues(vertical = 11.dp)
+                ) { Text(if (saved == 0L) "Add amount" else "Add more", fontSize = 12.sp, fontWeight = FontWeight.Bold) }
             }
-            if (partial) Text("₹${day - saved} more to complete today’s target.", color = Muted, fontSize = 11.sp, modifier = Modifier.padding(top = 8.dp))
-            if (done) Text("Target reached! You can still add more before today ends.", color = Green, fontSize = 12.sp, fontWeight = FontWeight.Medium)
+            if (partial) Text("₹${day - saved} more to complete today’s target.", color = if (dark) Color(0xFF94A3B8) else Muted, fontSize = 11.sp, modifier = Modifier.padding(top = 8.dp))
+            if (done) Text("Target reached! You can still add more before today ends.", color = Green, fontSize = 12.sp, fontWeight = FontWeight.Medium, modifier = Modifier.padding(top = 8.dp))
         }
     }
 }
@@ -407,6 +1034,7 @@ private fun load(p: android.content.SharedPreferences): Map<Int, Long> {
         } else null
     }.toMap()
 }
+
 private fun save(p: android.content.SharedPreferences, e: Map<Int, Long>) {
     val data = e.toSortedMap().entries.joinToString(",") { "${it.key}:${it.value}" }
     p.edit().putString("entries", data).apply()
