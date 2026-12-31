@@ -212,7 +212,7 @@ fun SavingsApp() {
                 title = { Text("Savings history", fontWeight = FontWeight.Bold) },
                 text = {
                     LazyColumn(Modifier.heightIn(max = 440.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                        items((1..closedThrough).reversed()) { day ->
+                        items((1..closedThrough).toList().reversed()) { day ->
                             val saved = entries[day] ?: 0L
                             val done = saved >= day.toLong()
                             val color = if (done) Green else Red
