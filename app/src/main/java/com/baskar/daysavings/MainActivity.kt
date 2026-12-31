@@ -2,7 +2,6 @@ package com.baskar.daysavings
 
 import android.app.DatePickerDialog
 import android.os.Bundle
-import android.widget.Toast
 import androidx.compose.foundation.isSystemInDarkTheme
 import kotlinx.coroutines.delay
 import java.time.Duration
@@ -79,7 +78,6 @@ fun SavingsApp() {
     var themeMode by remember { mutableStateOf(prefs.getString("themeMode", "system") ?: "system") }
     val systemDark = isSystemInDarkTheme()
     val dark = when (themeMode) { "dark" -> true; "light" -> false; else -> systemDark }
-    var showCalendar by remember { mutableStateOf(false) }
     var showResetDatePicker by remember { mutableStateOf(false) }
     var showResetConfirm by remember { mutableStateOf(false) }
     var clockNow by remember { mutableStateOf(LocalDateTime.now()) }
@@ -372,6 +370,17 @@ fun SavingsApp() {
                                     Stat("Missed", missed, Red, dark)
                                     Stat("Remaining", 365 - completed, subtleText, dark)
                                 }
+                                Spacer(Modifier.height(16.dp))
+                                OutlinedButton(
+                                    onClick = { showResetConfirm = true },
+                                    modifier = Modifier.fillMaxWidth(),
+                                    shape = RoundedCornerShape(12.dp),
+                                    contentPadding = PaddingValues(horizontal = 12.dp, vertical = 10.dp)
+                                ) {
+                                    Icon(Icons.Default.EditCalendar, null, modifier = Modifier.size(18.dp))
+                                    Spacer(Modifier.width(8.dp))
+                                    Text("Modify start date", fontWeight = FontWeight.SemiBold)
+                                }
                             }
                         }
                     }
@@ -382,12 +391,6 @@ fun SavingsApp() {
                             Row(verticalAlignment = Alignment.CenterVertically) {
                                 Text("Daily challenge", fontSize = 19.sp, fontWeight = FontWeight.ExtraBold)
                                 Spacer(Modifier.weight(1f))
-                                FilledTonalButton(onClick = { showCalendar = true }, shape = RoundedCornerShape(12.dp), contentPadding = PaddingValues(horizontal = 10.dp, vertical = 6.dp)) {
-                                    Icon(Icons.Default.CalendarMonth, "Calendar", modifier = Modifier.size(16.dp))
-                                    Spacer(Modifier.width(5.dp))
-                                    Text("Calendar", fontSize = 12.sp, fontWeight = FontWeight.Bold)
-                                }
-                                Spacer(Modifier.width(6.dp))
                                 FilledTonalButton(
                                 onClick = { showHistory = true },
                                 shape = RoundedCornerShape(12.dp),
@@ -401,11 +404,6 @@ fun SavingsApp() {
                                 Spacer(Modifier.width(6.dp))
                                     Text("History", fontSize = 12.sp, fontWeight = FontWeight.Bold)
                                 }
-                            }
-                            OutlinedButton(onClick = { showResetConfirm = true }, shape = RoundedCornerShape(12.dp), contentPadding = PaddingValues(horizontal = 12.dp, vertical = 7.dp)) {
-                                Icon(Icons.Default.EditCalendar, null, modifier = Modifier.size(16.dp))
-                                Spacer(Modifier.width(6.dp))
-                                Text("Modify challenge start date", fontSize = 12.sp)
                             }
                         }
                     }
@@ -455,21 +453,6 @@ fun SavingsApp() {
             }
         }
 
-        if (showCalendar) {
-            LaunchedEffect(showCalendar) {
-                val tomorrow = today.plusDays(1)
-                val picker = DatePickerDialog(ctx, { _, year, month, day ->
-                    showCalendar = false
-                    Toast.makeText(ctx, "Selected " + LocalDate.of(year, month + 1, day), Toast.LENGTH_SHORT).show()
-                }, today.year, today.monthValue - 1, today.dayOfMonth)
-                picker.datePicker.minDate = today.atStartOfDay(java.time.ZoneId.systemDefault()).toInstant().toEpochMilli()
-                picker.datePicker.maxDate = tomorrow.atStartOfDay(java.time.ZoneId.systemDefault()).toInstant().toEpochMilli()
-                picker.setOnCancelListener { showCalendar = false }
-                picker.setOnDismissListener { showCalendar = false }
-                picker.show()
-            }
-        }
-
         if (showResetConfirm) {
             AlertDialog(
                 onDismissRequest = { showResetConfirm = false },
@@ -482,7 +465,6 @@ fun SavingsApp() {
 
         if (showResetDatePicker) {
             LaunchedEffect(showResetDatePicker) {
-                val tomorrow = today.plusDays(1)
                 val picker = DatePickerDialog(ctx, { _, year, month, day ->
                     val chosen = LocalDate.of(year, month + 1, day)
                     start = chosen
@@ -491,7 +473,6 @@ fun SavingsApp() {
                     showResetDatePicker = false
                 }, today.year, today.monthValue - 1, today.dayOfMonth)
                 picker.datePicker.minDate = today.atStartOfDay(java.time.ZoneId.systemDefault()).toInstant().toEpochMilli()
-                picker.datePicker.maxDate = tomorrow.atStartOfDay(java.time.ZoneId.systemDefault()).toInstant().toEpochMilli()
                 picker.setOnCancelListener { showResetDatePicker = false }
                 picker.setOnDismissListener { showResetDatePicker = false }
                 picker.show()
@@ -836,7 +817,7 @@ private fun SetupScreen(
                                             .padding(12.dp)
                                     ) {
                                         Text(
-                                            "Important: You can choose your start date only once. After confirming it, the date cannot be changed. Changing or resetting the start date would erase all your savings entries and restart the challenge from Day 1.",
+                                            "You can choose today or any future date. If you modify the start date later, all existing savings entries will be cleared and the challenge will restart from Day 1.",
                                             color = Red,
                                             fontSize = 12.sp,
                                             lineHeight = 19.sp,
@@ -876,7 +857,6 @@ private fun SetupScreen(
             today.year, today.monthValue - 1, today.dayOfMonth
         ).apply {
             datePicker.minDate = today.atStartOfDay(java.time.ZoneId.systemDefault()).toInstant().toEpochMilli()
-            datePicker.maxDate = today.plusDays(1).atStartOfDay(java.time.ZoneId.systemDefault()).toInstant().toEpochMilli()
             setOnCancelListener { showDatePicker = false }
         }.show()
     }
