@@ -539,8 +539,13 @@ fun SavingsApp() {
         if (showSaveConfirm) {
             AlertDialog(
                 onDismissRequest = { showSaveConfirm = false },
-                title = { Text("Save this amount?", color = if (dark) Color(0xFFF8FAFC) else Color(0xFF0F172A), fontWeight = FontWeight.Bold) },
-                text = { Text("I trust you to add this amount to your savings box. Would you like to save ₹$currentDay for Day $currentDay?", color = if (dark) Color(0xFFCBD5E1) else Color(0xFF334155)) },
+                shape = RoundedCornerShape(28.dp),
+                containerColor = if (dark) DarkSurface else Color.White,
+                tonalElevation = 8.dp,
+                titleContentColor = if (dark) Color(0xFFF8FAFC) else Color(0xFF0F172A),
+                textContentColor = if (dark) Color(0xFFCBD5E1) else Color(0xFF334155),
+                title = { Text("Save this amount?", fontWeight = FontWeight.Bold) },
+                text = { Text("I trust you to add this amount to your savings box. Would you like to save ₹$currentDay for Day $currentDay?") },
                 confirmButton = {
                     Button(onClick = {
                         showSaveConfirm = false
@@ -561,7 +566,12 @@ fun SavingsApp() {
         if (showResetConfirm) {
             AlertDialog(
                 onDismissRequest = { showResetConfirm = false },
-                title = { Text("Reset challenge start date?") },
+                shape = RoundedCornerShape(28.dp),
+                containerColor = if (dark) DarkSurface else Color.White,
+                tonalElevation = 8.dp,
+                titleContentColor = if (dark) Color(0xFFF8FAFC) else Color(0xFF0F172A),
+                textContentColor = if (dark) Color(0xFFCBD5E1) else Color(0xFF334155),
+                title = { Text("Reset challenge start date?", fontWeight = FontWeight.Bold) },
                 text = { Text("Changing the start date will permanently clear all saved entries and restart the challenge from Day 1. Continue?") },
                 confirmButton = { Button(onClick = { showResetConfirm = false; showResetDatePicker = true }) { Text("Continue") } },
                 dismissButton = { TextButton(onClick = { showResetConfirm = false }) { Text("Cancel") } }
@@ -586,7 +596,11 @@ fun SavingsApp() {
         if (showAdd) {
             AlertDialog(
                 onDismissRequest = { showAdd = false },
-                shape = RoundedCornerShape(24.dp),
+                shape = RoundedCornerShape(28.dp),
+                containerColor = if (dark) DarkSurface else Color.White,
+                tonalElevation = 8.dp,
+                titleContentColor = if (dark) Color(0xFFF8FAFC) else Color(0xFF0F172A),
+                textContentColor = if (dark) Color(0xFFCBD5E1) else Color(0xFF334155),
                 title = { Text("Add savings — Day $currentDay", fontWeight = FontWeight.Bold) },
                 text = {
                     Column {
@@ -623,7 +637,11 @@ fun SavingsApp() {
         if (showHistory) {
             AlertDialog(
                 onDismissRequest = { showHistory = false },
-                shape = RoundedCornerShape(24.dp),
+                shape = RoundedCornerShape(28.dp),
+                containerColor = if (dark) DarkSurface else Color.White,
+                tonalElevation = 8.dp,
+                titleContentColor = if (dark) Color(0xFFF8FAFC) else Color(0xFF0F172A),
+                textContentColor = if (dark) Color(0xFFCBD5E1) else Color(0xFF334155),
                 title = { Text("Savings history", fontWeight = FontWeight.Bold) },
                 text = {
                     LazyColumn(Modifier.heightIn(max = 440.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -1164,6 +1182,8 @@ private fun EmergencyBreakScreen(
         Modifier
             .fillMaxSize()
             .background(bg)
+            .statusBarsPadding()
+            .navigationBarsPadding()
             .padding(horizontal = 16.dp, vertical = 12.dp)
     ) {
         // Fixed Header shared identically by both Emergency Break and History
@@ -1193,18 +1213,22 @@ private fun EmergencyBreakScreen(
                     maxLines = 1
                 )
             }
-            Box(Modifier.size(48.dp), contentAlignment = Alignment.Center) {
-                if (!showHistory) {
-                    FilledTonalIconButton(
-                        onClick = onHistory,
-                        colors = IconButtonDefaults.filledTonalIconButtonColors(
-                            containerColor = Blue.copy(alpha = 0.10f),
-                            contentColor = if (dark) BlueSoft else Blue
-                        )
-                    ) {
-                        Icon(Icons.Default.History, contentDescription = "Emergency history", modifier = Modifier.size(20.dp))
-                    }
+            if (!showHistory) {
+                FilledTonalButton(
+                    onClick = onHistory,
+                    contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp),
+                    shape = RoundedCornerShape(12.dp),
+                    colors = ButtonDefaults.filledTonalButtonColors(
+                        containerColor = Blue.copy(alpha = 0.10f),
+                        contentColor = if (dark) BlueSoft else Blue
+                    )
+                ) {
+                    Icon(Icons.Default.History, contentDescription = null, modifier = Modifier.size(17.dp))
+                    Spacer(Modifier.width(5.dp))
+                    Text("History", fontSize = 12.sp, fontWeight = FontWeight.Bold)
                 }
+            } else {
+                Spacer(Modifier.width(8.dp))
             }
         }
 
@@ -1228,7 +1252,11 @@ private fun EmergencyBreakScreen(
                     }
                 }
             } else {
-                LazyColumn(verticalArrangement = Arrangement.spacedBy(10.dp), contentPadding = PaddingValues(bottom = 24.dp)) {
+                LazyColumn(
+                    modifier = Modifier.weight(1f).fillMaxWidth(),
+                    verticalArrangement = Arrangement.spacedBy(10.dp),
+                    contentPadding = PaddingValues(bottom = 24.dp)
+                ) {
                     items(logs.reversed()) { log ->
                         val isComplete = log.type == "Complete break"
                         val accent = if (isComplete) Red else Gold
@@ -1502,7 +1530,11 @@ private fun EmergencyBreakScreen(
     if (partialDialog) {
         AlertDialog(
             onDismissRequest = { partialDialog = false },
-            shape = RoundedCornerShape(24.dp),
+            shape = RoundedCornerShape(28.dp),
+            containerColor = surface,
+            tonalElevation = 10.dp,
+            titleContentColor = fg,
+            textContentColor = muted,
             title = { Text("Partial emergency break", fontWeight = FontWeight.Bold) },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -1542,7 +1574,11 @@ private fun EmergencyBreakScreen(
     if (completeDialog) {
         AlertDialog(
             onDismissRequest = { completeDialog = false },
-            shape = RoundedCornerShape(24.dp),
+            shape = RoundedCornerShape(28.dp),
+            containerColor = surface,
+            tonalElevation = 10.dp,
+            titleContentColor = fg,
+            textContentColor = muted,
             title = { Text("Break the challenge completely?", color = fg, fontWeight = FontWeight.Bold) },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
