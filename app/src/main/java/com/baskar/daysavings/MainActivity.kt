@@ -170,16 +170,17 @@ fun SavingsApp() {
                         title = {
                             Column {
                                 Text(
-                                    "Welcome, $name",
+                                    "Welcome Back,",
+                                    fontWeight = FontWeight.Medium,
+                                    fontSize = 12.sp,
+                                    color = subtleText,
+                                    letterSpacing = (-0.2).sp
+                                )
+                                Text(
+                                    name,
                                     fontWeight = FontWeight.ExtraBold,
                                     fontSize = 20.sp,
                                     letterSpacing = (-0.4).sp
-                                )
-                                Text(
-                                    "365 Days Savings",
-                                    fontSize = 12.sp,
-                                    color = subtleText,
-                                    fontWeight = FontWeight.Medium
                                 )
                             }
                         },
