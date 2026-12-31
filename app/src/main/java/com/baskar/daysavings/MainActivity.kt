@@ -178,8 +178,7 @@ fun SavingsApp() {
                         setupStep = 2
                     }
                 },
-                onDate = {
-                    val (chosen, chosenTime) = it
+                onDate = { chosen, chosenTime ->
                     start = chosen
                     startTime = chosenTime
                     entries = emptyMap()
