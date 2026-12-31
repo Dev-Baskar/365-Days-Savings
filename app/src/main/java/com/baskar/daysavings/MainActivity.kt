@@ -493,7 +493,7 @@ fun SavingsApp() {
             AlertDialog(
                 onDismissRequest = { showSaveConfirm = false },
                 title = { Text("Save this amount?", color = if (dark) Color(0xFFF8FAFC) else Color(0xFF0F172A), fontWeight = FontWeight.Bold) },
-                text = { Text("I trust you to save this amount. Do you want to save ₹$currentDay for Day $currentDay?", color = if (dark) Color(0xFFCBD5E1) else Color(0xFF334155)) },
+                text = { Text("I trust you to add this amount to your savings box. Would you like to save ₹$currentDay for Day $currentDay?", color = if (dark) Color(0xFFCBD5E1) else Color(0xFF334155)) },
                 confirmButton = {
                     Button(onClick = {
                         showSaveConfirm = false
@@ -1197,7 +1197,6 @@ private fun DayCard(
                 ) { Text(if (saved == 0L) "Add amount" else "Add more", fontSize = 12.sp, fontWeight = FontWeight.Bold) }
             }
             if (partial) Text("₹${day - saved} more to complete today’s target.", color = if (dark) Color(0xFF94A3B8) else Muted, fontSize = 11.sp, modifier = Modifier.padding(top = 8.dp))
-            if (done) Text("Target reached! You can still add more before today ends.", color = Green, fontSize = 12.sp, fontWeight = FontWeight.Medium, modifier = Modifier.padding(top = 8.dp))
         }
     }
 }
