@@ -2,6 +2,11 @@ package com.baskar.daysavings
 
 import android.app.DatePickerDialog
 import android.os.Bundle
+import android.widget.Toast
+import androidx.compose.foundation.isSystemInDarkTheme
+import kotlinx.coroutines.delay
+import java.time.Duration
+import java.time.LocalDateTime
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.compose.animation.*
@@ -71,7 +76,13 @@ fun SavingsApp() {
     var introSeen by remember { mutableStateOf(prefs.getBoolean("introSeen", false)) }
     var setupStep by remember { mutableIntStateOf(if (!introSeen) 0 else if (name.isBlank()) 1 else if (start == null) 2 else 3) }
     var nameInput by remember { mutableStateOf(name) }
-    var dark by remember { mutableStateOf(false) }
+    var themeMode by remember { mutableStateOf(prefs.getString("themeMode", "system") ?: "system") }
+    val systemDark = isSystemInDarkTheme()
+    val dark = when (themeMode) { "dark" -> true; "light" -> false; else -> systemDark }
+    var showCalendar by remember { mutableStateOf(false) }
+    var showResetDatePicker by remember { mutableStateOf(false) }
+    var showResetConfirm by remember { mutableStateOf(false) }
+    var clockNow by remember { mutableStateOf(LocalDateTime.now()) }
     var hidden by remember { mutableStateOf(true) }
     var showHistory by remember { mutableStateOf(false) }
     var showAdd by remember { mutableStateOf(false) }
@@ -80,6 +91,7 @@ fun SavingsApp() {
     var showSuccess by remember { mutableStateOf(false) }
 
     val today = LocalDate.now()
+    LaunchedEffect(start) { while (true) { clockNow = LocalDateTime.now(); delay(1000) } }
     val elapsed = start?.let { ChronoUnit.DAYS.between(it, today).toInt() + 1 } ?: 0
     val currentDay = elapsed.coerceIn(1, 365)
     val through = if (elapsed < 1) 0 else elapsed.coerceAtMost(365)
@@ -160,13 +172,13 @@ fun SavingsApp() {
                         title = {
                             Column {
                                 Text(
-                                    "365 Days Savings",
+                                    "Welcome, $name",
                                     fontWeight = FontWeight.ExtraBold,
                                     fontSize = 20.sp,
                                     letterSpacing = (-0.4).sp
                                 )
                                 Text(
-                                    "Welcome, $name",
+                                    "365 Days Savings",
                                     fontSize = 12.sp,
                                     color = subtleText,
                                     fontWeight = FontWeight.Medium
@@ -175,7 +187,10 @@ fun SavingsApp() {
                         },
                         actions = {
                             FilledTonalIconButton(
-                                onClick = { dark = !dark },
+                                onClick = {
+                                    themeMode = if (dark) "light" else "dark"
+                                    prefs.edit().putString("themeMode", themeMode).apply()
+                                },
                                 colors = IconButtonDefaults.filledTonalIconButtonColors(
                                     containerColor = if (dark) DarkSurface else Color(0xFFEFF6FF),
                                     contentColor = if (dark) Gold else Blue
@@ -363,10 +378,17 @@ fun SavingsApp() {
 
                     // Daily Challenge Header
                     item {
-                        Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(top = 4.dp)) {
-                            Text("Daily challenge", fontSize = 19.sp, fontWeight = FontWeight.ExtraBold)
-                            Spacer(Modifier.weight(1f))
-                            FilledTonalButton(
+                        Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                Text("Daily challenge", fontSize = 19.sp, fontWeight = FontWeight.ExtraBold)
+                                Spacer(Modifier.weight(1f))
+                                FilledTonalButton(onClick = { showCalendar = true }, shape = RoundedCornerShape(12.dp), contentPadding = PaddingValues(horizontal = 10.dp, vertical = 6.dp)) {
+                                    Icon(Icons.Default.CalendarMonth, "Calendar", modifier = Modifier.size(16.dp))
+                                    Spacer(Modifier.width(5.dp))
+                                    Text("Calendar", fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                                }
+                                Spacer(Modifier.width(6.dp))
+                                FilledTonalButton(
                                 onClick = { showHistory = true },
                                 shape = RoundedCornerShape(12.dp),
                                 contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp),
@@ -377,7 +399,13 @@ fun SavingsApp() {
                             ) {
                                 Icon(Icons.Default.History, "Savings history", modifier = Modifier.size(16.dp))
                                 Spacer(Modifier.width(6.dp))
-                                Text("History", fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                                    Text("History", fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                                }
+                            }
+                            OutlinedButton(onClick = { showResetConfirm = true }, shape = RoundedCornerShape(12.dp), contentPadding = PaddingValues(horizontal = 12.dp, vertical = 7.dp)) {
+                                Icon(Icons.Default.EditCalendar, null, modifier = Modifier.size(16.dp))
+                                Spacer(Modifier.width(6.dp))
+                                Text("Modify challenge start date", fontSize = 12.sp)
                             }
                         }
                     }
@@ -385,7 +413,13 @@ fun SavingsApp() {
                     // Day Card
                     item {
                         if (elapsed < 1) {
-                            InfoCard("Your challenge starts on ${start}. Get ready for Day 1!", cardBorder, subtleText)
+                            val target = start?.atStartOfDay()
+                            val remaining = target?.let { Duration.between(clockNow, it).seconds.coerceAtLeast(0) } ?: 0L
+                            val daysLeft = remaining / 86400
+                            val hoursLeft = (remaining % 86400) / 3600
+                            val minutesLeft = (remaining % 3600) / 60
+                            val secondsLeft = remaining % 60
+                            InfoCard("Your challenge starts on $start.\n\nStarts in: %02d days %02d:%02d:%02d".format(daysLeft, hoursLeft, minutesLeft, secondsLeft), cardBorder, subtleText)
                         } else if (elapsed > 365) {
                             InfoCard("Your 365-day savings challenge is complete. Well done, $name!", cardBorder, subtleText)
                         } else {
