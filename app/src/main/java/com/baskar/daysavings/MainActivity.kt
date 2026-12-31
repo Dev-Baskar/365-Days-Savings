@@ -89,6 +89,11 @@ fun SavingsApp() {
     var successAmount by remember { mutableLongStateOf(0L) }
     var showSuccess by remember { mutableStateOf(false) }
     var showSaveConfirm by remember { mutableStateOf(false) }
+    var showEmergency by remember { mutableStateOf(false) }
+    var emergencyHistory by remember { mutableStateOf(false) }
+    var withdrawn by remember { mutableLongStateOf(prefs.getLong("emergencyWithdrawn", 0L)) }
+    var partialBreakCount by remember { mutableIntStateOf(prefs.getInt("partialBreakCount", 0)) }
+    var emergencyLogs by remember { mutableStateOf(loadEmergencyLogs(prefs)) }
 
     val today = LocalDate.now()
     LaunchedEffect(start) { while (true) { clockNow = LocalDateTime.now(); delay(1000) } }
@@ -96,7 +101,7 @@ fun SavingsApp() {
     val currentDay = elapsed.coerceIn(1, 365)
     val through = if (elapsed < 1) 0 else elapsed.coerceAtMost(365)
     val closedThrough = (elapsed - 1).coerceIn(0, 365)
-    val total = entries.values.sum()
+    val total = (entries.values.sum() - withdrawn).coerceAtLeast(0L)
     val balance = total - (1..through).sumOf { it.toLong() }
     val completed = entries.count { it.key <= through && it.value >= it.key.toLong() }
     val partial = (1..closedThrough).count { (entries[it] ?: 0L) in 1 until it.toLong() }
@@ -164,6 +169,24 @@ fun SavingsApp() {
                     setupStep = 3
                 }
             )
+        } else if (showEmergency) {
+            EmergencyBreakScreen(dark, total, partialBreakCount, emergencyLogs, emergencyHistory,
+                onBack = { showEmergency = false; emergencyHistory = false },
+                onHistory = { emergencyHistory = true }, onCloseHistory = { emergencyHistory = false },
+                onPartialBreak = { amount, note ->
+                    withdrawn += amount; partialBreakCount += 1
+                    prefs.edit().putLong("emergencyWithdrawn", withdrawn).putInt("partialBreakCount", partialBreakCount).apply()
+                    emergencyLogs = emergencyLogs + EmergencyLog(LocalDateTime.now().toString(), "Partial break", amount, note)
+                    saveEmergencyLogs(prefs, emergencyLogs)
+                },
+                onCompleteBreak = { note ->
+                    emergencyLogs = emergencyLogs + EmergencyLog(LocalDateTime.now().toString(), "Complete break", total, note)
+                    saveEmergencyLogs(prefs, emergencyLogs)
+                    start = today; entries = emptyMap(); withdrawn = 0L; partialBreakCount = 0
+                    prefs.edit().putString("start", today.toString()).putString("entries", "").putLong("emergencyWithdrawn", 0L).putInt("partialBreakCount", 0).apply()
+                    showEmergency = false; emergencyHistory = false
+                }
+            )
         } else {
             Scaffold(
                 containerColor = MaterialTheme.colorScheme.background,
@@ -187,6 +210,8 @@ fun SavingsApp() {
                             }
                         },
                         actions = {
+                            FilledTonalIconButton(onClick = { showEmergency = true }, colors = IconButtonDefaults.filledTonalIconButtonColors(containerColor = if (dark) Color(0xFF3B1D26) else Color(0xFFFFE4E6), contentColor = Red)) { Text("🦺", fontSize = 19.sp) }
+                            Spacer(Modifier.width(4.dp))
                             FilledTonalIconButton(
                                 onClick = {
                                     themeMode = if (dark) "light" else "dark"
@@ -1015,7 +1040,7 @@ private fun SavingsSuccessDialog(amount: Long, onClose: () -> Unit) {
                         contentAlignment = Alignment.Center
                     ) {
                         Text(
-                            "🐷",
+                            "🏦",
                             modifier = Modifier.graphicsLayer { translationY = bob; scaleX = 1f + bob / 100f; scaleY = 1f + bob / 100f },
                             fontSize = 68.sp
                         )
@@ -1047,6 +1072,172 @@ private fun SavingsSuccessDialog(amount: Long, onClose: () -> Unit) {
         }
     }
 }
+
+
+private data class EmergencyLog(val timestamp: String, val type: String, val amount: Long, val note: String)
+
+private fun loadEmergencyLogs(prefs: android.content.SharedPreferences): List<EmergencyLog> =
+    (prefs.getString("emergencyLogs", "") ?: "").lineSequence().mapNotNull { line ->
+        val p = line.split("|", limit = 4)
+        if (p.size != 4) null else {
+            val amount = p[2].toLongOrNull()
+            val note = try { String(android.util.Base64.decode(p[3], android.util.Base64.NO_WRAP), Charsets.UTF_8) } catch (_: Exception) { "" }
+            if (amount == null) null else EmergencyLog(p[0], p[1], amount, note)
+        }
+    }.toList()
+
+private fun saveEmergencyLogs(prefs: android.content.SharedPreferences, logs: List<EmergencyLog>) {
+    val raw = logs.joinToString("\n") { log ->
+        val encoded = android.util.Base64.encodeToString(log.note.toByteArray(Charsets.UTF_8), android.util.Base64.NO_WRAP)
+        "\${log.timestamp}|\${log.type}|\${log.amount}|\$encoded"
+    }
+    prefs.edit().putString("emergencyLogs", raw).apply()
+}
+
+@Composable
+private fun EmergencyBreakScreen(
+    dark: Boolean, availableAmount: Long, partialBreakCount: Int, logs: List<EmergencyLog>, showHistory: Boolean,
+    onBack: () -> Unit, onHistory: () -> Unit, onCloseHistory: () -> Unit,
+    onPartialBreak: (Long, String) -> Unit, onCompleteBreak: (String) -> Unit
+) {
+    val surface = if (dark) DarkSurface else Color.White
+    val fg = if (dark) Color(0xFFF1F5F9) else Color(0xFF0F172A)
+    val muted = if (dark) Color(0xFF94A3B8) else Muted
+    var amountText by remember { mutableStateOf("") }
+    var noteText by remember { mutableStateOf("") }
+    var partialDialog by remember { mutableStateOf(false) }
+    var completeDialog by remember { mutableStateOf(false) }
+    var animating by remember { mutableStateOf(false) }
+    var kind by remember { mutableStateOf("Partial break") }
+    var pendingAmount by remember { mutableLongStateOf(0L) }
+    var pendingNote by remember { mutableStateOf("") }
+    var completedAnimation by remember { mutableStateOf(false) }
+    val shake by animateFloatAsState(if (animating) 1f else 0f, tween(450), label = "emergency-shake")
+    LaunchedEffect(animating) {
+        if (animating) {
+            delay(1450)
+            if (kind == "Complete break") onCompleteBreak(pendingNote) else onPartialBreak(pendingAmount, pendingNote)
+            animating = false
+            completedAnimation = true
+        }
+    }
+    if (showHistory) {
+        Column(Modifier.fillMaxSize().background(if (dark) DarkBg else LightBg).padding(18.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                IconButton(onClick = onCloseHistory) { Icon(Icons.Default.ArrowBack, "Back", tint = fg) }
+                Text("Emergency break history", color = fg, fontWeight = FontWeight.ExtraBold, fontSize = 19.sp)
+            }
+            if (logs.isEmpty()) Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { Text("No emergency break records yet.", color = muted) }
+            else LazyColumn(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                items(logs.reversed()) { log ->
+                    Surface(color = surface, shape = RoundedCornerShape(16.dp), border = BorderStroke(1.dp, if (dark) DarkBorder else LightBorder)) {
+                        Column(Modifier.fillMaxWidth().padding(14.dp)) {
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                Text(if (log.type == "Complete break") "🔓" else "🪙", fontSize = 22.sp)
+                                Spacer(Modifier.width(8.dp))
+                                Column(Modifier.weight(1f)) {
+                                    Text(log.type, color = fg, fontWeight = FontWeight.Bold)
+                                    Text(log.timestamp.replace("T", "  "), color = muted, fontSize = 10.sp)
+                                }
+                                Text("₹%,d".format(log.amount), color = Red, fontWeight = FontWeight.Bold)
+                            }
+                            Spacer(Modifier.height(7.dp))
+                            Text("Reason: \${log.note}", color = muted, fontSize = 13.sp)
+                        }
+                    }
+                }
+            }
+        }
+        return
+    }
+    Column(Modifier.fillMaxSize().background(if (dark) DarkBg else LightBg).padding(horizontal = 18.dp, vertical = 10.dp)) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            IconButton(onClick = onBack) { Icon(Icons.Default.ArrowBack, "Back", tint = fg) }
+            Column(Modifier.weight(1f)) {
+                Text("Emergency break", color = fg, fontSize = 20.sp, fontWeight = FontWeight.ExtraBold)
+                Text("Access your savings when you truly need them", color = muted, fontSize = 11.sp)
+            }
+            FilledTonalIconButton(onClick = onHistory) { Icon(Icons.Default.History, "Emergency history", tint = if (dark) BlueSoft else Blue) }
+        }
+        Spacer(Modifier.height(12.dp))
+        if (animating) {
+            Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                    Text("🏦", fontSize = 66.sp)
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Text("⛓️", fontSize = 42.sp, modifier = Modifier.graphicsLayer { rotationZ = -25f * shake })
+                        Text("🔓", fontSize = 58.sp, modifier = Modifier.graphicsLayer { rotationZ = 20f * shake; scaleX = 1f + shake * .12f; scaleY = 1f + shake * .12f })
+                        Text("⛓️", fontSize = 42.sp, modifier = Modifier.graphicsLayer { rotationZ = 25f * shake })
+                    }
+                    Row(horizontalArrangement = Arrangement.spacedBy(7.dp)) { repeat(6) { Text("🪙", fontSize = 24.sp, modifier = Modifier.graphicsLayer { translationY = if (shake > .5f) -20f * (it % 2 + 1) else 0f }) } }
+                    Spacer(Modifier.height(12.dp))
+                    Text(if (kind == "Complete break") "Challenge reset in progress…" else "Unlocking your emergency savings…", color = fg, fontWeight = FontWeight.Bold)
+                }
+            }
+        } else {
+            Surface(Modifier.fillMaxWidth().weight(1f), color = surface, shape = RoundedCornerShape(26.dp), border = BorderStroke(1.dp, if (dark) DarkBorder else LightBorder), shadowElevation = 3.dp) {
+                Column(Modifier.fillMaxSize().padding(16.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                    Text("🏦", fontSize = 66.sp)
+                    Text("EMERGENCY SAVINGS", color = muted, fontSize = 11.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.3.sp)
+                    Text("₹%,d".format(availableAmount), color = fg, fontSize = 34.sp, fontWeight = FontWeight.ExtraBold)
+                    Box(contentAlignment = Alignment.Center) { Text("⛓️", fontSize = 88.sp); Text("🔒", fontSize = 42.sp) }
+                    Text("Your savings are protected", color = muted, fontSize = 12.sp)
+                    Spacer(Modifier.height(16.dp))
+                    Text("PARTIAL BREAKS USED", color = muted, fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                    Spacer(Modifier.height(8.dp))
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly) {
+                        repeat(6) { index ->
+                            Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                                Text(if (index < partialBreakCount) "🟥" else "🔹", fontSize = 23.sp)
+                                Text("\${index + 1}", color = muted, fontSize = 10.sp)
+                            }
+                        }
+                    }
+                    Text("\${6 - partialBreakCount} partial breaks remaining", color = if (partialBreakCount >= 6) Red else muted, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+                    Spacer(Modifier.weight(1f))
+                    Button(onClick = { amountText = ""; noteText = ""; partialDialog = true }, enabled = partialBreakCount < 6 && availableAmount > 0, modifier = Modifier.fillMaxWidth().height(49.dp), shape = RoundedCornerShape(14.dp)) { Text("Break partially", fontWeight = FontWeight.Bold) }
+                    Spacer(Modifier.height(8.dp))
+                    OutlinedButton(onClick = { noteText = ""; completeDialog = true }, modifier = Modifier.fillMaxWidth().height(49.dp), shape = RoundedCornerShape(14.dp), border = BorderStroke(1.dp, Red)) { Text("Break completely", color = Red, fontWeight = FontWeight.Bold) }
+                    if (partialBreakCount >= 6) Text("You have used all 6 partial breaks.", color = Red, fontSize = 11.sp, modifier = Modifier.padding(top = 7.dp))
+                }
+            }
+        }
+    }
+    if (partialDialog) {
+        AlertDialog(onDismissRequest = { partialDialog = false }, title = { Text("Partial emergency break", fontWeight = FontWeight.Bold) },
+            text = {
+                Column {
+                    Text("Enter the amount you need and explain why you are breaking the savings lock.", color = muted, fontSize = 13.sp)
+                    Text("Available: ₹%,d".format(availableAmount), color = fg, fontWeight = FontWeight.Bold)
+                    OutlinedTextField(amountText, { amountText = it.filter(Char::isDigit) }, label = { Text("Amount to withdraw (₹)") }, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number), singleLine = true, modifier = Modifier.fillMaxWidth())
+                    OutlinedTextField(noteText, { noteText = it }, label = { Text("Reason for emergency break") }, minLines = 2, modifier = Modifier.fillMaxWidth())
+                }
+            },
+            confirmButton = {
+                val value = amountText.toLongOrNull() ?: 0L
+                Button(onClick = { pendingAmount = value; pendingNote = noteText.trim(); kind = "Partial break"; partialDialog = false; animating = true },
+                    enabled = value > 0 && value <= availableAmount && noteText.isNotBlank()) { Text("Unlock and withdraw") }
+            },
+            dismissButton = { TextButton(onClick = { partialDialog = false }) { Text("Cancel") } }
+        )
+    }
+    if (completeDialog) {
+        AlertDialog(onDismissRequest = { completeDialog = false }, title = { Text("Break the challenge completely?", color = fg, fontWeight = FontWeight.Bold) },
+            text = {
+                Column {
+                    Text("This will unlock the savings box and reset your challenge.", color = muted)
+                    Spacer(Modifier.height(9.dp))
+                    Text("WARNING: Your current challenge will be lost. All saved entries will be cleared and you will start again from Day 1.", color = Red, fontWeight = FontWeight.Bold, fontSize = 12.sp)
+                    OutlinedTextField(noteText, { noteText = it }, label = { Text("Reason for emergency break") }, minLines = 2, modifier = Modifier.fillMaxWidth())
+                }
+            },
+            confirmButton = { Button(onClick = { pendingAmount = availableAmount; pendingNote = noteText.trim(); kind = "Complete break"; completeDialog = false; animating = true },
+                enabled = noteText.isNotBlank(), colors = ButtonDefaults.buttonColors(containerColor = Red)) { Text("Confirm complete break") } },
+            dismissButton = { TextButton(onClick = { completeDialog = false }) { Text("Cancel") } }
+        )
+    }
+}
+
 
 @Composable
 private fun Metric(label: String, value: String, color: Color, modifier: Modifier) {
@@ -1188,10 +1379,10 @@ private fun DayCard(
                         .graphicsLayer { scaleX = saveScale; scaleY = saveScale },
                     shape = RoundedCornerShape(12.dp),
                     colors = ButtonDefaults.buttonColors(
-                        containerColor = if (done) GreenDeep else Blue,
-                        contentColor = Color.White,
-                        disabledContainerColor = GreenDeep,
-                        disabledContentColor = Color.White
+                        containerColor = if (done) Color(0xFFD9F5EA) else Blue,
+                        contentColor = if (done) GreenDeep else Color.White,
+                        disabledContainerColor = Color(0xFFD9F5EA),
+                        disabledContentColor = GreenDeep
                     ),
                     contentPadding = PaddingValues(vertical = 11.dp)
                 ) { Text(if (done) "Target reached" else "Save ₹$day", fontSize = 12.sp, fontWeight = FontWeight.Bold) }
