@@ -1,0 +1,13 @@
+<resources>
+    <style name="Theme.Savings365" parent="@android:style/Theme.Material.Light.NoActionBar">
+        <item name="android:fontFamily">sans</item>
+        <item name="android:colorAccent">#2563EB</item>
+        <item name="android:windowLightStatusBar">false</item>
+        <item name="android:statusBarColor">#0B1120</item>
+        <item name="android:navigationBarColor">#0B1120</item>
+        <item name="android:windowBackground">#0B1120</item>
+    </style>
+    <style name="Theme.Savings365.Starting" parent="Theme.Savings365">
+        <item name="android:windowBackground">@color/splash_background</item>
+    </style>
+</resources>
